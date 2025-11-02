@@ -3,27 +3,34 @@ const router = express.Router();
 const Passport = require('../models/Passport');
 const User = require('../models/User');
 const Product = require('../models/Product');
+const mongoose = require('mongoose');
 
-// @route   GET /api/passport/:userId
-// @desc    Get passport data for a user with category progress
-// @access  Public
-router.get('/:userId', async (req, res) => {
+// @route   PUT /api/passport/:userId/review
+// @desc    Update passport after a review (called from feedback route)
+// @access  Private
+router.put('/:userId/review', async (req, res) => {
   try {
     const { userId } = req.params;
+    const { productId, category } = req.body;
 
-    // Find or create passport
-    let passport = await Passport.findOne({ userId }).populate('userId', 'name email');
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid user ID format'
+      });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: 'User not found or has been deleted'
+      });
+    }
+
+    let passport = await Passport.findOne({ userId });
 
     if (!passport) {
-      // Create new passport if doesn't exist
-      const user = await User.findById(userId);
-      if (!user) {
-        return res.status(404).json({
-          success: false,
-          error: 'User not found'
-        });
-      }
-
       passport = await Passport.create({
         userId,
         reviewedProducts: [],
@@ -32,16 +39,139 @@ router.get('/:userId', async (req, res) => {
           totalReviews: 0,
           currentStreak: 0,
           longestStreak: 0,
-          categoriesExplored: new Map()
+          categoriesExplored: {}
         },
         rank: 'Newbie'
       });
+    }
 
-      await passport.populate('userId', 'name email');
+    const alreadyReviewed = passport.reviewedProducts.some(
+      item => item.productId.toString() === productId.toString()
+    );
+
+    if (!alreadyReviewed) {
+      passport.reviewedProducts.push({
+        productId,
+        category: category || 'Uncategorized',
+        reviewedAt: new Date()
+      });
+
+      passport.stats.totalReviews += 1;
+
+      // ✅ FIX: Treat categoriesExplored as a plain object, not a Map
+      if (category) {
+        if (!passport.stats.categoriesExplored) {
+          passport.stats.categoriesExplored = {};
+        }
+        const currentCount = passport.stats.categoriesExplored[category] || 0;
+        passport.stats.categoriesExplored[category] = currentCount + 1;
+        passport.markModified('stats.categoriesExplored'); // Mark as modified for Mongoose
+      }
+
+      passport.updateStreak();
+      passport.rank = passport.calculateRank();
+      await passport.checkBadges(userId);
+      passport.updatedAt = new Date();
+
+      await passport.save();
+    }
+
+    res.status(200).json({
+      success: true,
+      data: passport
+    });
+  } catch (error) {
+    console.error('❌ Update Passport Error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Server error. Please try again later.'
+    });
+  }
+});
+
+// @route   GET /api/passport/:userId
+// @desc    Get passport data for a user with category progress
+// @access  Public
+router.get('/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    console.log('📍 Fetching passport for user:', userId);
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      console.log('❌ Invalid userId format');
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid user ID format',
+        data: null
+      });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      console.log('❌ User not found:', userId);
+      return res.status(200).json({
+        success: true,
+        data: {
+          passport: null,
+          categoryProgress: {},
+          totalProducts: 0,
+          completionPercentage: 0
+        }
+      });
+    }
+
+    console.log('✅ User found:', user.name);
+
+    // Find passport - don't populate yet
+    let passport = await Passport.findOne({ userId });
+
+    console.log('📦 Passport found:', passport ? 'Yes' : 'No');
+
+    if (!passport) {
+      console.log('✅ Creating new passport for user:', userId);
+      try {
+        passport = await Passport.create({
+          userId,
+          reviewedProducts: [],
+          badges: [],
+          stats: {
+            totalReviews: 0,
+            currentStreak: 0,
+            longestStreak: 0,
+            categoriesExplored: {}
+          },
+          rank: 'Newbie'
+        });
+        console.log('✅ New passport created successfully');
+      } catch (createError) {
+        console.error('❌ Error creating passport:', createError);
+        return res.status(500).json({
+          success: false,
+          error: 'Failed to create passport',
+          data: null
+        });
+      }
+    }
+
+    // Now populate after we have the passport
+    try {
+      await passport.populate('userId', 'username name email');
+      console.log('✅ Passport populated with user data');
+    } catch (populateError) {
+      console.error('❌ Error populating passport:', populateError);
+      // Continue without populated data
     }
 
     // Get all products to calculate category progress
-    const allProducts = await Product.find();
+    let allProducts = [];
+    try {
+      allProducts = await Product.find();
+      console.log(`✅ Found ${allProducts.length} products`);
+    } catch (productError) {
+      console.error('❌ Error fetching products:', productError);
+      // Continue with empty products array
+    }
     
     // Group products by category
     const productsByCategory = {};
@@ -75,6 +205,8 @@ router.get('/:userId', async (req, res) => {
       ? Math.round((passport.stats.totalReviews / totalProducts) * 100) 
       : 0;
 
+    console.log('✅ Passport data retrieved successfully');
+
     res.status(200).json({
       success: true,
       data: {
@@ -85,130 +217,12 @@ router.get('/:userId', async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Get Passport Error:', error);
+    console.error('❌ Get Passport Error:', error);
+    console.error('❌ Error stack:', error.stack);
     res.status(500).json({
       success: false,
-      error: 'Server error. Please try again later.'
-    });
-  }
-});
-
-// @route   GET /api/passport/leaderboard/top
-// @desc    Get top users on leaderboard
-// @access  Public
-router.get('/leaderboard/top', async (req, res) => {
-  try {
-    const limit = parseInt(req.query.limit) || 10;
-
-    // Change the populate to include both username and name
-    const passports = await Passport.find()
-      .populate('userId', 'username name email') // Add name field
-      .sort({ 'stats.totalReviews': -1 })
-      .limit(limit);
-
-    const leaderboard = passports.map((passport, index) => ({
-      rank: index + 1,
-      userId: passport.userId._id,
-      username: passport.userId.username || passport.userId.name, // Try username first, fall back to name
-      userEmail: passport.userId.email,
-      totalReviews: passport.stats.totalReviews,
-      currentRank: passport.rank,
-      currentStreak: passport.stats.currentStreak
-    }));
-
-    res.status(200).json({
-      success: true,
-      data: leaderboard
-    });
-  } catch (error) {
-    console.error('Leaderboard Error:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Server error'
-    });
-  }
-});
-
-// @route   PUT /api/passport/:userId/review
-// @desc    Update passport after a review (called from feedback route)
-// @access  Private
-router.put('/:userId/review', async (req, res) => {
-  try {
-    const { userId } = req.params;
-    const { productId, category } = req.body;
-
-    let passport = await Passport.findOne({ userId });
-
-    if (!passport) {
-      // Create passport if it doesn't exist
-      const user = await User.findById(userId);
-      if (!user) {
-        return res.status(404).json({
-          success: false,
-          error: 'User not found'
-        });
-      }
-
-      passport = await Passport.create({
-        userId,
-        reviewedProducts: [],
-        badges: [],
-        stats: {
-          totalReviews: 0,
-          currentStreak: 0,
-          longestStreak: 0,
-          categoriesExplored: new Map()
-        },
-        rank: 'Newbie'
-      });
-    }
-
-    // Check if product already reviewed
-    const alreadyReviewed = passport.reviewedProducts.some(
-      item => item.productId.toString() === productId.toString()
-    );
-
-    if (!alreadyReviewed) {
-      // Add to reviewed products
-      passport.reviewedProducts.push({
-        productId,
-        category: category || 'Uncategorized',
-        reviewedAt: new Date()
-      });
-
-      // Update total reviews
-      passport.stats.totalReviews += 1;
-
-      // Update category count
-      if (category) {
-        const currentCount = passport.stats.categoriesExplored.get(category) || 0;
-        passport.stats.categoriesExplored.set(category, currentCount + 1);
-      }
-
-      // Update streak
-      passport.updateStreak();
-
-      // Recalculate rank
-      passport.rank = passport.calculateRank();
-
-      // Check and unlock badges
-      passport.checkBadges();
-
-      // Update timestamp
-      passport.updatedAt = new Date();
-
-      await passport.save();
-    }
-
-    res.status(200).json({
-      success: true,
-      data: passport
-    });
-  } catch (error) {
-    console.error('Update Passport Error:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Server error. Please try again later.'
+      error: `Server error: ${error.message}`,
+      data: null
     });
   }
 });

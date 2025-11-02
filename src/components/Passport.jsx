@@ -1,14 +1,26 @@
 import { useState, useEffect } from 'react';
+import { Trophy, AlertCircle } from 'lucide-react';
+import PassportTabs from './passport/PassportTabs';
+import PassportOverview from './passport/PassportOverview';
+import PassportProducts from './passport/PassportProducts';
+import PassportMissions from './passport/PassportMissions';
+import PassportRecommendations from './passport/PassportRecommendations';
+import PassportGames from './passport/PassportGames';
+import PassportRewards from './passport/PassportRewards';
 
 const PASSPORT_API_URL = 'http://localhost:5001/api/passport';
+const GAME_API_URL = 'http://localhost:5001/api/games';
+const FEEDBACK_API_URL = 'http://localhost:5001/api/feedback';
 const PRODUCTS_API_URL = 'http://localhost:5001/api/products';
 
 const Passport = ({ currentUser }) => {
   const [passportData, setPassportData] = useState(null);
-  const [leaderboard, setLeaderboard] = useState([]);
+  const [userData, setUserData] = useState(null);
+  const [myProducts, setMyProducts] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
-  const [reviewedProductsDetails, setReviewedProductsDetails] = useState([]);
   const [copiedCode, setCopiedCode] = useState(null);
 
   useEffect(() => {
@@ -18,59 +30,244 @@ const Passport = ({ currentUser }) => {
   }, [currentUser]);
 
   const fetchAllData = async () => {
-    await Promise.all([
-      fetchPassportData(),
-      fetchLeaderboard()
-    ]);
-    setLoading(false);
+    try {
+      setLoading(true);
+      setError(null);
+      
+      await Promise.all([
+        fetchPassportData(),
+        fetchGameStats(),
+        fetchMyProducts(),
+        fetchAllProducts()
+      ]);
+      
+    } catch (err) {
+      console.error('Error fetching passport data:', err);
+      setError(err.message || 'Failed to load passport data. Please refresh the page.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const fetchPassportData = async () => {
     try {
+      console.log('🔍 Fetching passport data for user:', currentUser.id);
       const response = await fetch(`${PASSPORT_API_URL}/${currentUser.id}`);
-      const result = await response.json();
-      if (result.success) {
-        setPassportData(result.data);
-        await fetchReviewedProducts(result.data.passport.reviewedProducts);
+      
+      console.log('📡 Passport response status:', response.status);
+      
+      if (!response.ok) {
+        console.warn(`⚠️ Passport API returned status ${response.status}`);
+        return;
       }
-    } catch (error) {
-      console.error('Error fetching passport:', error);
-    }
-  };
 
-  const fetchReviewedProducts = async (reviewedProducts) => {
-    try {
-      const response = await fetch(PRODUCTS_API_URL);
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        console.error('❌ Passport API returned non-JSON response');
+        return;
+      }
+
       const result = await response.json();
+      console.log('✅ Passport data received:', result);
       
       if (result.success) {
-        const allProducts = Array.isArray(result.data) 
-          ? result.data 
-          : Object.values(result.data).flat();
-
-        const productDetails = reviewedProducts.map(reviewedItem => {
-          const product = allProducts.find(p => 
-            (p._id || p.id)?.toString() === reviewedItem.productId?.toString()
-          );
-          return product ? { ...product, reviewedAt: reviewedItem.reviewedAt, category: reviewedItem.category } : null;
-        }).filter(Boolean);
-
-        setReviewedProductsDetails(productDetails);
+        setPassportData(result.data);
       }
     } catch (error) {
-      console.error('Error fetching reviewed products:', error);
+      console.error('❌ Error fetching passport:', error);
     }
   };
 
-  const fetchLeaderboard = async () => {
+  const fetchGameStats = async () => {
     try {
-      const response = await fetch(`${PASSPORT_API_URL}/leaderboard/top`);
+      console.log('🔍 Fetching game stats for user:', currentUser.id);
+      const response = await fetch(`${GAME_API_URL}/stats/${currentUser.id}`);
+      
+      console.log('📡 Game stats response status:', response.status);
+      
+      if (!response.ok) {
+        console.warn(`⚠️ Game stats API returned status ${response.status}`);
+        setUserData({
+          gameStats: {
+            totalGamesPlayed: 0,
+            totalGamesWon: 0,
+            winStreak: 0,
+            maxWinStreak: 0,
+            gamesPlayedToday: 0,
+            gamesWon: { memory: 0, beanCatcher: 0, quiz: 0 },
+            highScores: { memory: 0, beanCatcher: 0, quiz: 0 },
+            perfectGames: 0
+          },
+          reviewStats: {
+            totalReviews: 0,
+            reviewedProducts: []
+          },
+          points: { total: 0, fromReviews: 0, fromGames: 0, lifetime: 0 },
+          vouchers: [],
+          badges: [],
+          rank: { name: 'Coffee Newbie', icon: '🌱', color: '#9CA3AF', level: 1 },
+          remainingGamesToday: 5,
+          canPlayGame: true
+        });
+        return;
+      }
+
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        console.error('❌ Game stats API returned non-JSON response');
+        setUserData({
+          gameStats: {
+            totalGamesPlayed: 0,
+            totalGamesWon: 0,
+            winStreak: 0,
+            maxWinStreak: 0,
+            gamesPlayedToday: 0,
+            gamesWon: { memory: 0, beanCatcher: 0, quiz: 0 },
+            highScores: { memory: 0, beanCatcher: 0, quiz: 0 },
+            perfectGames: 0
+          },
+          reviewStats: {
+            totalReviews: 0,
+            reviewedProducts: []
+          },
+          points: { total: 0, fromReviews: 0, fromGames: 0, lifetime: 0 },
+          vouchers: [],
+          badges: [],
+          rank: { name: 'Coffee Newbie', icon: '🌱', color: '#9CA3AF', level: 1 },
+          remainingGamesToday: 5,
+          canPlayGame: true
+        });
+        return;
+      }
+
       const result = await response.json();
+      console.log('✅ Game stats received:', result);
+      
       if (result.success) {
-        setLeaderboard(result.data);
+        setUserData(result.data);
       }
     } catch (error) {
-      console.error('Error fetching leaderboard:', error);
+      console.error('❌ Error fetching game stats:', error);
+      setUserData({
+        gameStats: {
+          totalGamesPlayed: 0,
+          totalGamesWon: 0,
+          winStreak: 0,
+          maxWinStreak: 0,
+          gamesPlayedToday: 0,
+          gamesWon: { memory: 0, beanCatcher: 0, quiz: 0 },
+          highScores: { memory: 0, beanCatcher: 0, quiz: 0 },
+          perfectGames: 0
+        },
+        reviewStats: {
+          totalReviews: 0,
+          reviewedProducts: []
+        },
+        points: { total: 0, fromReviews: 0, fromGames: 0, lifetime: 0 },
+        vouchers: [],
+        badges: [],
+        rank: { name: 'Coffee Newbie', icon: '🌱', color: '#9CA3AF', level: 1 },
+        remainingGamesToday: 5,
+        canPlayGame: true
+      });
+    }
+  };
+
+  const fetchMyProducts = async () => {
+    try {
+      console.log('🔍 Fetching user products for:', currentUser.id);
+      const response = await fetch(`${FEEDBACK_API_URL}/user/${currentUser.id}`);
+      
+      console.log('📡 Products response status:', response.status);
+      
+      if (!response.ok) {
+        console.warn('⚠️ Products API returned non-OK status, setting empty array');
+        setMyProducts([]);
+        return;
+      }
+
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        console.warn('⚠️ Products API returned non-JSON response, setting empty array');
+        setMyProducts([]);
+        return;
+      }
+
+      const result = await response.json();
+      console.log('✅ Products received:', result);
+      
+      if (result.success) {
+        setMyProducts(result.data || []);
+      } else {
+        setMyProducts([]);
+      }
+    } catch (error) {
+      console.error('❌ Error fetching products:', error);
+      setMyProducts([]);
+    }
+  };
+
+  const fetchAllProducts = async () => {
+    try {
+      console.log('🔍 Fetching all products for recommendations');
+      const response = await fetch(PRODUCTS_API_URL);
+      
+      console.log('📡 All products response status:', response.status);
+      
+      if (!response.ok) {
+        console.warn('⚠️ All products API returned non-OK status');
+        setAllProducts([]);
+        return;
+      }
+
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        console.warn('⚠️ All products API returned non-JSON response');
+        setAllProducts([]);
+        return;
+      }
+
+      const result = await response.json();
+      console.log('✅ All products received:', result);
+      
+      let productsArray = [];
+      
+      if (result.success && result.data) {
+        if (Array.isArray(result.data)) {
+          productsArray = result.data;
+        } else if (typeof result.data === 'object') {
+          console.log('📦 Products grouped by category, flattening...');
+          const categories = Object.keys(result.data);
+          console.log('📦 Categories found:', categories);
+          
+          categories.forEach(category => {
+            if (Array.isArray(result.data[category])) {
+              console.log(`📦 ${category}: ${result.data[category].length} products`);
+              productsArray.push(...result.data[category]);
+            }
+          });
+        }
+        
+        console.log('✅ Total products after flattening:', productsArray.length);
+        console.log('✅ First product:', productsArray[0]);
+        
+        const normalizedProducts = productsArray.map(p => ({
+          ...p,
+          _id: p.id || p._id,
+          available: p.available !== false
+        }));
+        
+        console.log('✅ Normalized products:', normalizedProducts.length);
+        console.log('✅ First normalized product:', normalizedProducts[0]);
+        
+        setAllProducts(normalizedProducts);
+      } else {
+        console.log('❌ No products data found');
+        setAllProducts([]);
+      }
+    } catch (error) {
+      console.error('❌ Error fetching all products:', error);
+      setAllProducts([]);
     }
   };
 
@@ -80,525 +277,267 @@ const Passport = ({ currentUser }) => {
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
-  const getRankColor = (rank) => {
-    const colors = {
-      'Newbie': '#9CA3AF',
-      'Coffee Explorer': '#F59E0B',
-      'Espresso Expert': '#EF4444',
-      'Latte Legend': '#8B5CF6',
-      'Supreme Barista': '#F59E0B'
-    };
-    return colors[rank] || '#6B7280';
-  };
-
-  const getRankIcon = (rank) => {
-    const icons = {
-      'Newbie': '🌱',
-      'Coffee Explorer': '🗺️',
-      'Espresso Expert': '⚡',
-      'Latte Legend': '👑',
-      'Supreme Barista': '💎'
-    };
-    return icons[rank] || '☕';
-  };
-
-  const getCategoryIcon = (category) => {
-    const icons = {
-      'ICED COFFEE': '❄️',
-      'HOT COFFEE': '☕',
-      'NON COFFEE': '🍵',
-      'BLENDED DRINK': '🥤'
-    };
-    return icons[category] || '☕';
+  const handlePlayGames = () => {
+    window.dispatchEvent(new CustomEvent('openGameHub'));
   };
 
   if (loading) {
     return (
       <div style={{
-        minHeight: '60vh',
+        minHeight: '80vh',
+        background: 'linear-gradient(180deg, #1F2937 0%, #111827 100%)',
         display: 'flex',
         justifyContent: 'center',
-        alignItems: 'center',
-        fontSize: '1.2rem',
-        color: '#6B7280'
+        alignItems: 'center'
       }}>
-        Loading your passport...
+        <div style={{ textAlign: 'center', color: '#9CA3AF' }}>
+          <div style={{
+            width: '80px',
+            height: '80px',
+            border: '6px solid #374151',
+            borderTop: '6px solid #FF6B35',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite',
+            margin: '0 auto 1.5rem'
+          }} />
+          <p style={{ fontSize: '1.2rem', fontWeight: '700' }}>LOADING PASSPORT...</p>
+        </div>
+        <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
       </div>
     );
   }
 
-  if (!passportData) {
+  if (error && !userData) {
     return (
       <div style={{
-        minHeight: '60vh',
+        minHeight: '80vh',
+        background: 'linear-gradient(180deg, #1F2937 0%, #111827 100%)',
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        fontSize: '1.2rem',
-        color: '#6B7280'
+        padding: '2rem'
       }}>
-        Error loading passport data
+        <div style={{
+          textAlign: 'center',
+          color: '#9CA3AF',
+          maxWidth: '600px',
+          background: 'rgba(255, 255, 255, 0.05)',
+          padding: '3rem',
+          borderRadius: '1rem',
+          border: '2px solid rgba(255, 107, 53, 0.3)'
+        }}>
+          <AlertCircle size={64} color="#FF6B35" style={{ margin: '0 auto 1.5rem' }} />
+          <h2 style={{ color: '#FF6B35', fontSize: '1.8rem', marginBottom: '1rem' }}>
+            Oops! Something went wrong
+          </h2>
+          <p style={{ fontSize: '1.1rem', marginBottom: '2rem' }}>
+            {error}
+          </p>
+          <button
+            onClick={fetchAllData}
+            style={{
+              padding: '1rem 2rem',
+              background: 'linear-gradient(135deg, #FF6B35 0%, #F59E0B 100%)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '0.5rem',
+              fontSize: '1rem',
+              fontWeight: '600',
+              cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(255, 107, 53, 0.4)'
+            }}
+          >
+            🔄 Try Again
+          </button>
+        </div>
       </div>
     );
   }
 
-  const { passport, categoryProgress, totalProducts, completionPercentage } = passportData;
+  if (!userData) {
+    return (
+      <div style={{
+        minHeight: '80vh',
+        background: 'linear-gradient(180deg, #1F2937 0%, #111827 100%)',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center'
+      }}>
+        <div style={{ textAlign: 'center', color: '#9CA3AF' }}>
+          <div style={{
+            width: '80px',
+            height: '80px',
+            border: '6px solid #374151',
+            borderTop: '6px solid #FF6B35',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite',
+            margin: '0 auto 1.5rem'
+          }} />
+          <p style={{ fontSize: '1.2rem', fontWeight: '700' }}>INITIALIZING...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const rank = userData.rank;
 
   return (
     <div style={{
-      minHeight: '80vh',
-      padding: '3rem 2rem',
-      backgroundColor: '#FFF7ED'
+      minHeight: '100vh',
+      background: 'linear-gradient(180deg, #1F2937 0%, #111827 100%)',
+      padding: '8rem 2rem 4rem',
+      position: 'relative',
+      overflow: 'hidden'
     }}>
-      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-        {/* Header */}
+      <div style={{
+        position: 'absolute',
+        top: '10%',
+        right: '10%',
+        width: '400px',
+        height: '400px',
+        background: 'radial-gradient(circle, rgba(255, 107, 53, 0.1) 0%, transparent 70%)',
+        borderRadius: '50%',
+        animation: 'float 6s ease-in-out infinite'
+      }} />
+      <div style={{
+        position: 'absolute',
+        bottom: '10%',
+        left: '5%',
+        width: '500px',
+        height: '500px',
+        background: 'radial-gradient(circle, rgba(139, 92, 246, 0.08) 0%, transparent 70%)',
+        borderRadius: '50%',
+        animation: 'float 8s ease-in-out infinite reverse'
+      }} />
+
+      <div style={{ maxWidth: '1400px', margin: '0 auto', position: 'relative', zIndex: 1 }}>
         <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-          <h1 style={{
-            fontSize: '3rem',
-            fontWeight: 'bold',
-            color: '#6F4E37',
-            marginBottom: '0.5rem'
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '1rem',
+            background: 'linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%)',
+            color: 'white',
+            padding: '1rem 2rem',
+            borderRadius: '2rem',
+            marginBottom: '1.5rem',
+            boxShadow: '0 8px 24px rgba(139, 92, 246, 0.4)',
+            fontWeight: '800',
+            fontSize: '1.2rem',
+            animation: 'pulse 2s ease-in-out infinite'
           }}>
-            ☕ Coffee Passport
+            <Trophy size={32} />
+            <span>COFFEE PASSPORT</span>
+          </div>
+
+          <h1 style={{
+            fontSize: 'clamp(2.5rem, 5vw, 4rem)',
+            fontWeight: '900',
+            background: 'linear-gradient(135deg, #FFFFFF 0%, #FCD34D 50%, #FF6B35 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            marginBottom: '0.5rem',
+            letterSpacing: '-2px'
+          }}>
+            {currentUser.name.toUpperCase()}
           </h1>
-          <p style={{ fontSize: '1.2rem', color: '#92400E' }}>
-            Track your coffee journey and unlock achievements!
-          </p>
-        </div>
 
-        {/* Tabs */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'center',
-          gap: '1rem',
-          marginBottom: '2rem',
-          flexWrap: 'wrap'
-        }}>
-          {['overview', 'badges', 'leaderboard'].map(tab => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              style={{
-                padding: '0.75rem 1.5rem',
-                backgroundColor: activeTab === tab ? '#D97706' : 'white',
-                color: activeTab === tab ? 'white' : '#6F4E37',
-                border: activeTab === tab ? 'none' : '2px solid #D97706',
-                borderRadius: '0.5rem',
-                cursor: 'pointer',
-                fontSize: '1rem',
-                fontWeight: '600',
-                textTransform: 'capitalize',
-                transition: 'all 0.2s'
-              }}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-
-        {/* Overview Tab */}
-        {activeTab === 'overview' && (
-          <div>
-            {/* Profile Card */}
-            <div style={{
-              backgroundColor: 'white',
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.75rem',
+            background: `linear-gradient(135deg, ${rank.color} 0%, ${rank.color}DD 100%)`,
+            color: 'white',
+            padding: '0.75rem 1.5rem',
+            borderRadius: '2rem',
+            fontSize: '1.1rem',
+            fontWeight: '700',
+            boxShadow: `0 4px 20px ${rank.color}60`,
+            marginTop: '1rem'
+          }}>
+            <span style={{ fontSize: '1.5rem' }}>{rank.icon}</span>
+            <span>{rank.name.toUpperCase()}</span>
+            <span style={{
+              background: 'rgba(255, 255, 255, 0.2)',
+              padding: '0.25rem 0.75rem',
               borderRadius: '1rem',
-              padding: '2rem',
-              boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
-              marginBottom: '2rem'
+              fontSize: '0.9rem'
             }}>
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
-                flexWrap: 'wrap',
-                gap: '2rem'
-              }}>
-                <div>
-                  <h2 style={{
-                    fontSize: '2rem',
-                    fontWeight: 'bold',
-                    color: '#1F2937',
-                    marginBottom: '0.5rem'
-                  }}>
-                    {currentUser.name}
-                  </h2>
-                  <div style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    backgroundColor: getRankColor(passport.rank),
-                    color: 'white',
-                    padding: '0.5rem 1rem',
-                    borderRadius: '2rem',
-                    fontSize: '1.1rem',
-                    fontWeight: '600',
-                    marginTop: '0.5rem'
-                  }}>
-                    {getRankIcon(passport.rank)} {passport.rank}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: '2rem', textAlign: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: '2.5rem', fontWeight: 'bold', color: '#D97706' }}>
-                      {passport.stats.totalReviews}
-                    </div>
-                    <div style={{ color: '#6B7280', fontSize: '0.9rem' }}>Reviews</div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '2.5rem', fontWeight: 'bold', color: '#D97706' }}>
-                      {passport.badges.length}
-                    </div>
-                    <div style={{ color: '#6B7280', fontSize: '0.9rem' }}>Badges</div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '2.5rem', fontWeight: 'bold', color: '#D97706' }}>
-                      {passport.stats.currentStreak}
-                    </div>
-                    <div style={{ color: '#6B7280', fontSize: '0.9rem' }}>Day Streak 🔥</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Overall Progress */}
-              <div style={{ marginTop: '2rem' }}>
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  marginBottom: '0.5rem'
-                }}>
-                  <span style={{ fontWeight: '600', color: '#374151' }}>
-                    Overall Menu Progress
-                  </span>
-                  <span style={{ fontWeight: 'bold', color: '#D97706' }}>
-                    {completionPercentage}%
-                  </span>
-                </div>
-                <div style={{
-                  width: '100%',
-                  height: '1.5rem',
-                  backgroundColor: '#E5E7EB',
-                  borderRadius: '1rem',
-                  overflow: 'hidden'
-                }}>
-                  <div style={{
-                    width: `${completionPercentage}%`,
-                    height: '100%',
-                    backgroundColor: '#D97706',
-                    transition: 'width 0.3s',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'white',
-                    fontSize: '0.75rem',
-                    fontWeight: 'bold'
-                  }}>
-                    {completionPercentage > 10 && `${reviewedProductsDetails.length}/${totalProducts}`}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Category Progress */}
-            <h3 style={{
-              fontSize: '1.5rem',
-              fontWeight: 'bold',
-              color: '#1F2937',
-              marginBottom: '1rem'
-            }}>
-              Category Progress
-            </h3>
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: '1.5rem',
-              marginBottom: '2rem'
-            }}>
-              {Object.entries(categoryProgress).map(([category, progress]) => (
-                <div
-                  key={category}
-                  style={{
-                    backgroundColor: 'white',
-                    borderRadius: '0.75rem',
-                    padding: '1.5rem',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-                  }}
-                >
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.75rem',
-                    marginBottom: '1rem'
-                  }}>
-                    <span style={{ fontSize: '2rem' }}>
-                      {getCategoryIcon(category)}
-                    </span>
-                    <div>
-                      <div style={{
-                        fontWeight: '600',
-                        color: '#1F2937',
-                        fontSize: '1.1rem'
-                      }}>
-                        {category}
-                      </div>
-                      <div style={{ fontSize: '0.9rem', color: '#6B7280' }}>
-                        {progress.reviewed} / {progress.total} items
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{
-                    width: '100%',
-                    height: '0.75rem',
-                    backgroundColor: '#E5E7EB',
-                    borderRadius: '0.5rem',
-                    overflow: 'hidden'
-                  }}>
-                    <div style={{
-                      width: `${progress.percentage}%`,
-                      height: '100%',
-                      backgroundColor: '#D97706',
-                      transition: 'width 0.3s'
-                    }} />
-                  </div>
-                  <div style={{
-                    marginTop: '0.5rem',
-                    textAlign: 'right',
-                    fontSize: '0.875rem',
-                    fontWeight: '600',
-                    color: '#D97706'
-                  }}>
-                    {progress.percentage}%
-                  </div>
-                </div>
-              ))}
-            </div>
+              LVL {rank.level}
+            </span>
           </div>
-        )}
+        </div>
 
-        {/* Badges Tab */}
-        {activeTab === 'badges' && (
-          <div>
-            <h3 style={{
-              fontSize: '1.5rem',
-              fontWeight: 'bold',
-              color: '#1F2937',
-              marginBottom: '1rem'
-            }}>
-              Your Badges ({passport.badges.length})
-            </h3>
-            {passport.badges.length > 0 ? (
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-                gap: '1.5rem'
-              }}>
-                {passport.badges.map((badge, index) => (
-                  <div
-                    key={index}
-                    style={{
-                      backgroundColor: 'white',
-                      borderRadius: '0.75rem',
-                      padding: '1.5rem',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                      textAlign: 'center',
-                      border: badge.discount > 0 ? '3px solid #FCD34D' : '2px solid #E5E7EB'
-                    }}
-                  >
-                    <div style={{ fontSize: '3rem', marginBottom: '0.5rem' }}>
-                      {badge.icon}
-                    </div>
-                    <div style={{
-                      fontWeight: 'bold',
-                      color: '#1F2937',
-                      fontSize: '1.125rem',
-                      marginBottom: '0.5rem'
-                    }}>
-                      {badge.name}
-                    </div>
-                    <div style={{
-                      fontSize: '0.875rem',
-                      color: '#6B7280',
-                      marginBottom: '1rem'
-                    }}>
-                      {badge.description}
-                    </div>
+        <PassportTabs activeTab={activeTab} setActiveTab={setActiveTab} />
 
-                    {/* Voucher Code Section */}
-                    {badge.voucherCode && badge.discount > 0 && (
-                      <div style={{
-                        backgroundColor: '#FEF3C7',
-                        borderRadius: '0.5rem',
-                        padding: '1rem',
-                        marginBottom: '0.75rem',
-                        border: '2px dashed #D97706'
-                      }}>
-                        <div style={{
-                          fontSize: '0.75rem',
-                          color: '#92400E',
-                          marginBottom: '0.5rem',
-                          fontWeight: '600',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.05em'
-                        }}>
-                          🎟️ {badge.discount}% Discount Code
-                        </div>
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.5rem',
-                          justifyContent: 'center'
-                        }}>
-                          <code style={{
-                            backgroundColor: 'white',
-                            padding: '0.5rem 0.75rem',
-                            borderRadius: '0.375rem',
-                            fontSize: '1rem',
-                            fontWeight: 'bold',
-                            color: '#92400E',
-                            fontFamily: 'monospace',
-                            letterSpacing: '0.05em'
-                          }}>
-                            {badge.voucherCode}
-                          </code>
-                          <button
-                            onClick={() => copyVoucherCode(badge.voucherCode)}
-                            style={{
-                              padding: '0.5rem 0.75rem',
-                              backgroundColor: copiedCode === badge.voucherCode ? '#10B981' : '#D97706',
-                              color: 'white',
-                              border: 'none',
-                              borderRadius: '0.375rem',
-                              cursor: 'pointer',
-                              fontSize: '0.875rem',
-                              fontWeight: '600',
-                              transition: 'all 0.2s',
-                              minWidth: '70px'
-                            }}
-                          >
-                            {copiedCode === badge.voucherCode ? '✓' : 'Copy'}
-                          </button>
-                        </div>
-                        <div style={{
-                          fontSize: '0.7rem',
-                          color: '#78350F',
-                          marginTop: '0.5rem',
-                          fontStyle: 'italic'
-                        }}>
-                          Valid for 90 days
-                        </div>
-                      </div>
-                    )}
-
-                    <div style={{
-                      fontSize: '0.75rem',
-                      color: '#9CA3AF'
-                    }}>
-                      Unlocked: {new Date(badge.unlockedAt).toLocaleDateString()}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{
-                backgroundColor: 'white',
-                borderRadius: '0.75rem',
-                padding: '3rem',
-                textAlign: 'center',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-              }}>
-                <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🏆</div>
-                <p style={{ color: '#6B7280', fontSize: '1.1rem' }}>
-                  No badges unlocked yet.
-                </p>
-                <p style={{ color: '#9CA3AF', fontSize: '0.9rem', marginTop: '0.5rem' }}>
-                  Keep reviewing products to earn badges and unlock discount vouchers!<br/>
-                  <strong style={{ color: '#D97706' }}>5 reviews = 5% off • 10 reviews = 10% off<br/>
-                  20 reviews = 20% off • 30 reviews = 30% off</strong>
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Leaderboard Tab */}
-        {activeTab === 'leaderboard' && (
-          <div>
-            <h3 style={{
-              fontSize: '1.5rem',
-              fontWeight: 'bold',
-              color: '#1F2937',
-              marginBottom: '1rem'
-            }}>
-              Top Reviewers
-            </h3>
-            <div style={{
-              backgroundColor: 'white',
-              borderRadius: '0.75rem',
-              overflow: 'hidden',
-              boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-            }}>
-              {leaderboard.map((entry, index) => (
-                <div
-                  key={index}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '1.5rem',
-                    borderBottom: index < leaderboard.length - 1 ? '1px solid #E5E7EB' : 'none',
-                    backgroundColor: entry.userId === currentUser.id ? '#FEF3C7' : 'white'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <div style={{
-                      fontSize: '1.5rem',
-                      fontWeight: 'bold',
-                      color: index === 0 ? '#F59E0B' : index === 1 ? '#9CA3AF' : index === 2 ? '#B45309' : '#6B7280',
-                      minWidth: '2rem'
-                    }}>
-                      {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${entry.rank}`}
-                    </div>
-                    <div>
-                      <div style={{
-                        fontWeight: '600',
-                        color: '#1F2937',
-                        fontSize: '1.1rem'
-                      }}>
-                        {entry.username}
-                        {entry.userId === currentUser.id && (
-                          <span style={{
-                            marginLeft: '0.5rem',
-                            fontSize: '0.875rem',
-                            color: '#D97706'
-                          }}>
-                            (You)
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: '0.875rem', color: '#6B7280' }}>
-                        {getRankIcon(entry.currentRank)} {entry.currentRank}
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{
-                      fontSize: '1.5rem',
-                      fontWeight: 'bold',
-                      color: '#D97706'
-                    }}>
-                      {entry.totalReviews}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#6B7280' }}>
-                      reviews
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <div style={{
+          background: 'rgba(255, 255, 255, 0.05)',
+          borderRadius: '2rem',
+          padding: '2.5rem',
+          backdropFilter: 'blur(10px)',
+          border: '2px solid rgba(255, 255, 255, 0.1)',
+          minHeight: '500px'
+        }}>
+          {activeTab === 'overview' && (
+            <PassportOverview 
+              gameStats={userData}
+              setActiveTab={setActiveTab}
+              onPlayGames={handlePlayGames}
+            />
+          )}
+          
+          {activeTab === 'products' && (
+            <PassportProducts 
+              myProducts={myProducts}
+            />
+          )}
+          
+          {activeTab === 'missions' && (
+            <PassportMissions 
+              gameStats={userData}
+            />
+          )}
+          
+          {activeTab === 'recommendations' && (
+            <PassportRecommendations 
+              userId={currentUser.id}
+              userProducts={myProducts}
+              allProducts={allProducts}
+            />
+          )}
+          
+          {activeTab === 'games' && (
+            <PassportGames 
+              gameStats={userData}
+              onPlayGames={handlePlayGames}
+            />
+          )}
+          
+          {activeTab === 'rewards' && (
+            <PassportRewards 
+              user={userData}
+              copiedCode={copiedCode}
+              copyVoucherCode={copyVoucherCode}
+              setActiveTab={setActiveTab}
+            />
+          )}
+        </div>
       </div>
+
+      <style>{`
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes float {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-20px); }
+        }
+        @keyframes pulse {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.05); }
+        }
+      `}</style>
     </div>
   );
 };

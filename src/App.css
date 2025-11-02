@@ -1930,3 +1930,235 @@ section {
     width: 0;
   }
 }
+
+/* ========================================
+   🎮 GAME SYSTEM STYLES
+   Add these to the end of your App.css
+   ======================================== */
+
+/* Game Modal Adjustments */
+.modal-content {
+  transition: max-width 0.3s ease;
+}
+
+/* Game Elements */
+.game-timer {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: linear-gradient(135deg, #F59E0B, #D97706);
+  color: white;
+  padding: 1rem 1.5rem;
+  border-radius: 0.5rem;
+  font-size: 1.5rem;
+  font-weight: bold;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  z-index: 1000;
+  animation: pulse 1s infinite;
+}
+
+.game-timer.urgent {
+  background: linear-gradient(135deg, #EF4444, #DC2626);
+  animation: shake 0.5s infinite;
+}
+
+/* Memory Game Cards */
+.memory-card {
+  transition: transform 0.3s, box-shadow 0.3s;
+  cursor: pointer;
+  user-select: none;
+}
+
+.memory-card:hover:not(.matched) {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+}
+
+.memory-card.matched {
+  cursor: default;
+  opacity: 0.8;
+}
+
+/* Bean Catcher Game */
+.bean-catcher-area {
+  touch-action: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+}
+
+.falling-bean {
+  will-change: transform;
+  pointer-events: none;
+}
+
+.catcher-cup {
+  will-change: transform;
+  transition: left 0.1s ease-out;
+}
+
+/* Quiz Options */
+.quiz-option {
+  transition: all 0.2s ease;
+}
+
+.quiz-option:hover:not(:disabled) {
+  transform: translateX(5px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.quiz-option.correct {
+  background-color: #D1FAE5 !important;
+  border-color: #10B981 !important;
+  animation: correctPulse 0.5s ease;
+}
+
+.quiz-option.incorrect {
+  background-color: #FEE2E2 !important;
+  border-color: #EF4444 !important;
+  animation: incorrectShake 0.5s ease;
+}
+
+/* Game Wheel */
+.game-wheel {
+  transition: transform 3s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.wheel-item {
+  transition: transform 3s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+/* Confetti */
+.confetti-piece {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  animation: fall 3s linear;
+}
+
+/* Animations */
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+@keyframes correctPulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes incorrectShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-10px);
+  }
+  40%, 80% {
+    transform: translateX(10px);
+  }
+}
+
+@keyframes fall {
+  to {
+    transform: translateY(100vh) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Score Display */
+.score-popup {
+  animation: scoreFloat 1s ease-out;
+}
+
+@keyframes scoreFloat {
+  0% {
+    transform: translateY(0) scale(0.5);
+    opacity: 0;
+  }
+  50% {
+    transform: translateY(-20px) scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-40px) scale(1);
+    opacity: 0;
+  }
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+  .game-timer {
+    top: 10px;
+    right: 10px;
+    padding: 0.75rem 1rem;
+    font-size: 1.2rem;
+  }
+
+  .memory-card {
+    font-size: 2rem;
+  }
+
+  .quiz-option {
+    padding: 1rem;
+    font-size: 0.95rem;
+  }
+
+  .modal-content {
+    max-width: 95% !important;
+    margin: 1rem;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .game-timer,
+  .memory-card,
+  .quiz-option,
+  .game-wheel,
+  .confetti-piece {
+    animation: none !important;
+    transition: none !important;
+  }
+}

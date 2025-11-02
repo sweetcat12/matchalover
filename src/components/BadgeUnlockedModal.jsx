@@ -1,261 +1,303 @@
-import { useState } from 'react';
-
 const BadgeUnlockedModal = ({ badges, closeModal }) => {
-  const [copiedCode, setCopiedCode] = useState(null);
-
   const handleOverlayClick = (e) => {
     if (e.target === e.currentTarget) {
       closeModal();
     }
   };
 
-  const copyVoucherCode = (code) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode(null), 2000);
-  };
+  // Handle single badge or multiple badges
+  const badgeList = Array.isArray(badges) ? badges : [badges];
+  const currentBadge = badgeList[0]; // Show first badge if multiple
 
   return (
-    <div
+    <div 
+      className="modal-overlay"
       onClick={handleOverlayClick}
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.75)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        backgroundColor: 'rgba(0, 0, 0, 0.7)',
         zIndex: 99999,
-        animation: 'fadeIn 0.3s ease-in'
+        backdropFilter: 'blur(8px)'
       }}
     >
-      <style>
-        {`
-          @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-          }
-          @keyframes scaleIn {
-            from { 
-              transform: scale(0.8);
-              opacity: 0;
-            }
-            to { 
-              transform: scale(1);
-              opacity: 1;
-            }
-          }
-          @keyframes bounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-10px); }
-          }
-          @keyframes confetti {
-            0% { 
-              transform: translateY(0) rotate(0deg);
-              opacity: 1;
-            }
-            100% { 
-              transform: translateY(100vh) rotate(360deg);
-              opacity: 0;
-            }
-          }
-          .confetti {
-            position: absolute;
-            width: 10px;
-            height: 10px;
-            animation: confetti 3s ease-in-out forwards;
-          }
-        `}
-      </style>
-
-      {/* Confetti Effect */}
-      {Array.from({ length: 50 }).map((_, i) => (
-        <div
-          key={i}
-          className="confetti"
-          style={{
-            left: `${Math.random() * 100}%`,
-            top: `-10px`,
-            backgroundColor: ['#F59E0B', '#DC2626', '#8B5CF6', '#10B981'][Math.floor(Math.random() * 4)],
-            animationDelay: `${Math.random() * 0.5}s`,
-            animationDuration: `${2 + Math.random() * 2}s`
-          }}
-        />
-      ))}
-
-      <div
+      <div 
+        className="modal-content"
         onClick={(e) => e.stopPropagation()}
         style={{
           backgroundColor: 'white',
-          borderRadius: '1rem',
           padding: '3rem 2rem',
-          maxWidth: '500px',
-          width: '90%',
-          textAlign: 'center',
+          borderRadius: '1.5rem',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-          animation: 'scaleIn 0.5s ease-out',
+          width: '100%',
+          maxWidth: '500px',
           position: 'relative',
-          maxHeight: '90vh',
-          overflowY: 'auto'
+          textAlign: 'center',
+          animation: 'badgeAppear 0.5s ease-out'
         }}
       >
-        <div style={{
-          fontSize: '4rem',
-          marginBottom: '1rem',
-          animation: 'bounce 1s ease-in-out infinite'
-        }}>
-          🎉
-        </div>
-
-        <h2 style={{
-          fontSize: '2rem',
-          fontWeight: 'bold',
-          color: '#1F2937',
-          marginBottom: '0.5rem'
-        }}>
-          Badge{badges.length > 1 ? 's' : ''} Unlocked!
-        </h2>
-
-        <p style={{
-          color: '#6B7280',
-          marginBottom: '2rem',
-          fontSize: '1.1rem'
-        }}>
-          Congratulations on your achievement!
-        </p>
-
-        {/* Display Badges */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '1rem',
-          marginBottom: '2rem'
-        }}>
-          {badges.map((badge, index) => (
-            <div
-              key={index}
-              style={{
-                backgroundColor: badge.discount > 0 ? '#FEF3C7' : '#F3F4F6',
-                border: badge.discount > 0 ? '2px solid #FCD34D' : '2px solid #D1D5DB',
-                borderRadius: '0.75rem',
-                padding: '1.5rem',
-                animation: `scaleIn 0.5s ease-out ${index * 0.2}s both`
-              }}
-            >
-              <div style={{
-                fontSize: '3rem',
-                marginBottom: '0.5rem'
-              }}>
-                {badge.icon}
-              </div>
-              <div style={{
-                fontSize: '1.25rem',
-                fontWeight: 'bold',
-                color: badge.discount > 0 ? '#92400E' : '#1F2937',
-                marginBottom: '0.25rem'
-              }}>
-                {badge.name}
-              </div>
-              <div style={{
-                fontSize: '0.9rem',
-                color: badge.discount > 0 ? '#78350F' : '#6B7280',
-                marginBottom: badge.voucherCode ? '1rem' : '0'
-              }}>
-                {badge.description}
-              </div>
-
-              {/* Voucher Code Section */}
-              {badge.voucherCode && badge.discount > 0 && (
-                <div style={{
-                  backgroundColor: 'white',
-                  borderRadius: '0.5rem',
-                  padding: '1rem',
-                  border: '2px dashed #D97706'
-                }}>
-                  <div style={{
-                    fontSize: '0.75rem',
-                    color: '#92400E',
-                    marginBottom: '0.5rem',
-                    fontWeight: '600',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em'
-                  }}>
-                    🎟️ Your {badge.discount}% Discount Code
-                  </div>
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    justifyContent: 'center'
-                  }}>
-                    <code style={{
-                      backgroundColor: '#FEF3C7',
-                      padding: '0.5rem 1rem',
-                      borderRadius: '0.375rem',
-                      fontSize: '1.1rem',
-                      fontWeight: 'bold',
-                      color: '#92400E',
-                      fontFamily: 'monospace',
-                      letterSpacing: '0.05em'
-                    }}>
-                      {badge.voucherCode}
-                    </code>
-                    <button
-                      onClick={() => copyVoucherCode(badge.voucherCode)}
-                      style={{
-                        padding: '0.5rem 0.75rem',
-                        backgroundColor: copiedCode === badge.voucherCode ? '#10B981' : '#D97706',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '0.375rem',
-                        cursor: 'pointer',
-                        fontSize: '0.875rem',
-                        fontWeight: '600',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      {copiedCode === badge.voucherCode ? '✓ Copied!' : 'Copy'}
-                    </button>
-                  </div>
-                  <div style={{
-                    fontSize: '0.75rem',
-                    color: '#92400E',
-                    marginTop: '0.5rem',
-                    fontStyle: 'italic'
-                  }}>
-                    Valid for 90 days • Check your passport for all vouchers
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
+        {/* Close Button */}
         <button
           onClick={closeModal}
           style={{
-            width: '100%',
-            backgroundColor: '#D97706',
-            color: 'white',
-            fontWeight: '600',
-            padding: '1rem',
-            borderRadius: '0.5rem',
+            position: 'absolute',
+            top: '1rem',
+            right: '1rem',
+            color: '#9CA3AF',
+            fontSize: '2rem',
+            fontWeight: 'bold',
+            width: '2.5rem',
+            height: '2.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: '50%',
             border: 'none',
+            background: 'transparent',
             cursor: 'pointer',
-            fontSize: '1.1rem',
             transition: 'all 0.2s'
           }}
           onMouseOver={(e) => {
-            e.currentTarget.style.backgroundColor = '#B45309';
-            e.currentTarget.style.transform = 'translateY(-2px)';
+            e.currentTarget.style.color = '#4B5563';
+            e.currentTarget.style.backgroundColor = '#F3F4F6';
           }}
           onMouseOut={(e) => {
-            e.currentTarget.style.backgroundColor = '#D97706';
-            e.currentTarget.style.transform = 'translateY(0)';
+            e.currentTarget.style.color = '#9CA3AF';
+            e.currentTarget.style.backgroundColor = 'transparent';
           }}
         >
-          Awesome! 🎉
+          ×
         </button>
+
+        {/* Celebration Animation */}
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          pointerEvents: 'none',
+          overflow: 'hidden',
+          borderRadius: '1.5rem'
+        }}>
+          {[...Array(30)].map((_, i) => (
+            <div
+              key={i}
+              style={{
+                position: 'absolute',
+                left: `${Math.random() * 100}%`,
+                top: '-20px',
+                width: '10px',
+                height: '10px',
+                backgroundColor: ['#FF6B6B', '#4ECDC4', '#FFE66D', '#95E1D3'][Math.floor(Math.random() * 4)],
+                animation: `fall ${2 + Math.random() * 2}s linear infinite`,
+                animationDelay: `${Math.random() * 2}s`,
+                opacity: Math.random(),
+                borderRadius: '50%'
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Content */}
+        <div style={{ position: 'relative', zIndex: 1 }}>
+          {/* Trophy Icon */}
+          <div style={{
+            fontSize: '6rem',
+            marginBottom: '1rem',
+            animation: 'bounce 1s ease-in-out infinite'
+          }}>
+            🏆
+          </div>
+
+          {/* Title */}
+          <h2 style={{
+            fontSize: '2rem',
+            fontWeight: 'bold',
+            color: '#1F2937',
+            marginBottom: '0.5rem'
+          }}>
+            Badge Unlocked!
+          </h2>
+
+          <p style={{
+            fontSize: '1rem',
+            color: '#6B7280',
+            marginBottom: '2rem'
+          }}>
+            Congratulations on your achievement!
+          </p>
+
+          {/* Badge Display */}
+          <div style={{
+            background: 'linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%)',
+            borderRadius: '1.5rem',
+            padding: '2rem',
+            marginBottom: '2rem',
+            border: '3px solid #F59E0B',
+            boxShadow: '0 10px 30px rgba(245, 158, 11, 0.3)'
+          }}>
+            {/* Badge Icon */}
+            <div style={{ fontSize: '5rem', marginBottom: '1rem' }}>
+              {currentBadge.icon}
+            </div>
+
+            {/* Badge Name */}
+            <div style={{
+              fontSize: '1.8rem',
+              fontWeight: 'bold',
+              color: '#92400E',
+              marginBottom: '0.5rem'
+            }}>
+              {currentBadge.name || `${currentBadge.tier} Gamer`}
+            </div>
+
+            {/* Discount */}
+            <div style={{
+              fontSize: '2.5rem',
+              fontWeight: '900',
+              color: '#D97706',
+              marginBottom: '1.5rem'
+            }}>
+              {currentBadge.discount}% OFF
+            </div>
+
+            {/* Voucher Code */}
+            {currentBadge.voucherCode && (
+              <div>
+                <div style={{
+                  fontSize: '0.875rem',
+                  color: '#78350F',
+                  marginBottom: '0.5rem',
+                  fontWeight: '600',
+                  textTransform: 'uppercase'
+                }}>
+                  Your Discount Code
+                </div>
+                <code style={{
+                  display: 'inline-block',
+                  backgroundColor: 'white',
+                  padding: '0.75rem 1.5rem',
+                  borderRadius: '0.75rem',
+                  fontSize: '1.3rem',
+                  fontWeight: 'bold',
+                  color: '#92400E',
+                  fontFamily: 'monospace',
+                  letterSpacing: '2px',
+                  border: '2px solid #F59E0B',
+                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)'
+                }}>
+                  {currentBadge.voucherCode}
+                </code>
+              </div>
+            )}
+
+            {/* Expiry */}
+            {currentBadge.expiresAt && (
+              <div style={{
+                fontSize: '0.875rem',
+                color: '#78350F',
+                marginTop: '1rem',
+                fontWeight: '600'
+              }}>
+                Valid until: {new Date(currentBadge.expiresAt).toLocaleDateString('en-US', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric'
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Multiple Badges Notice */}
+          {badgeList.length > 1 && (
+            <div style={{
+              backgroundColor: '#F3F4F6',
+              borderRadius: '0.75rem',
+              padding: '1rem',
+              marginBottom: '1.5rem',
+              fontSize: '0.875rem',
+              color: '#4B5563'
+            }}>
+              🎉 You unlocked {badgeList.length} badges! Check your Passport for all rewards.
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div style={{
+            display: 'flex',
+            gap: '1rem',
+            justifyContent: 'center'
+          }}>
+            <button
+              onClick={closeModal}
+              style={{
+                padding: '1rem 2rem',
+                backgroundColor: '#F59E0B',
+                color: 'white',
+                border: 'none',
+                borderRadius: '0.75rem',
+                fontSize: '1.1rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
+                transition: 'all 0.2s'
+              }}
+              onMouseOver={(e) => {
+                e.currentTarget.style.backgroundColor = '#D97706';
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 6px 20px rgba(217, 119, 6, 0.4)';
+              }}
+              onMouseOut={(e) => {
+                e.currentTarget.style.backgroundColor = '#F59E0B';
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(245, 158, 11, 0.3)';
+              }}
+            >
+              Awesome! 🎉
+            </button>
+          </div>
+
+          <p style={{
+            fontSize: '0.875rem',
+            color: '#9CA3AF',
+            marginTop: '1.5rem'
+          }}>
+            Your discount code has been saved to your Passport
+          </p>
+        </div>
+
+        {/* Animations */}
+        <style>
+          {`
+            @keyframes badgeAppear {
+              from {
+                opacity: 0;
+                transform: scale(0.8) translateY(20px);
+              }
+              to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+              }
+            }
+            
+            @keyframes bounce {
+              0%, 100% {
+                transform: translateY(0);
+              }
+              50% {
+                transform: translateY(-20px);
+              }
+            }
+            
+            @keyframes fall {
+              to {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+              }
+            }
+          `}
+        </style>
       </div>
     </div>
   );

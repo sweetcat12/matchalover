@@ -11,18 +11,15 @@ import AuthModal from './components/AuthModal';
 import ForgotPasswordModal from './components/ForgotPasswordModal';
 import Passport from './components/Passport';
 import ProfileEdit from './components/ProfileEdit';
-import BadgeUnlockedModal from './components/BadgeUnlockedModal';
-import WelcomeSplash from './components/WelcomeSplash';
 import Toast from './components/Toast';
+import GameHub from './components/GameHub';
+import BadgeUnlockedModal from './components/BadgeUnlockedModal';
 import './App.css';
 
-// Backend API URLs
 const AUTH_API_URL = 'http://localhost:5001/api/auth';
 const PRODUCTS_API_URL = 'http://localhost:5001/api/products';
 const FEEDBACK_API_URL = 'http://localhost:5001/api/feedback';
-const PASSPORT_API_URL = 'http://localhost:5001/api/passport';
 
-// ===== LOGOUT CONFIRMATION MODAL COMPONENT =====
 const LogoutConfirmModal = ({ closeModal, onConfirm, userName }) => {
   const handleOverlayClick = (e) => {
     if (e.target === e.currentTarget) {
@@ -184,10 +181,9 @@ function App() {
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
-  const [showBadgeModal, setShowBadgeModal] = useState(false);
   const [showProfileEdit, setShowProfileEdit] = useState(false);
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false); // NEW
-  const [newBadges, setNewBadges] = useState([]);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [showGameHub, setShowGameHub] = useState(false);
   const [authMode, setAuthMode] = useState('login');
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [ratings, setRatings] = useState({});
@@ -211,6 +207,21 @@ function App() {
       setCurrentUser(JSON.parse(savedUser));
     }
   }, []);
+
+  useEffect(() => {
+    const handleOpenGameHub = () => {
+      if (currentUser) {
+        setShowGameHub(true);
+      } else {
+        setAuthMode('login');
+        setShowAuthModal(true);
+        showToast('Please login to play games!', 'info');
+      }
+    };
+    
+    window.addEventListener('openGameHub', handleOpenGameHub);
+    return () => window.removeEventListener('openGameHub', handleOpenGameHub);
+  }, [currentUser]);
 
   const fetchProducts = async () => {
     try {
@@ -288,6 +299,16 @@ function App() {
     setShowForgotPassword(false);
     setShowAuthModal(true);
     setAuthMode('login');
+  };
+
+  const handlePlayGamesClick = () => {
+    if (!currentUser) {
+      setAuthMode('login');
+      setShowAuthModal(true);
+      showToast('Please login to play games!', 'info');
+      return;
+    }
+    setShowGameHub(true);
   };
 
   const handleLogin = async (email, password) => {
@@ -380,7 +401,6 @@ function App() {
     }
   };
 
-  // ===== MODIFIED: Show confirmation modal instead of logging out directly =====
   const handleLogoutClick = () => {
     setShowLogoutConfirm(true);
   };
@@ -410,17 +430,20 @@ function App() {
         comment,
         image
       };
+      
       const response = await fetch(FEEDBACK_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(feedbackData),
       });
+      
       const result = await response.json();
       
       if (result.success) {
         if (result.newBadges && result.newBadges.length > 0) {
-          setNewBadges(result.newBadges);
-          setShowBadgeModal(true);
+          result.newBadges.forEach(badge => {
+            showToast(`🎉 Badge Unlocked: ${badge.name} - ${badge.discount}% OFF!`, 'success');
+          });
         }
 
         const newRating = {
@@ -431,21 +454,25 @@ function App() {
           image,
           date: new Date().toLocaleDateString()
         };
+        
         setRatings(prev => ({
           ...prev,
           [selectedProduct.id]: [...(prev[selectedProduct.id] || []), newRating]
         }));
         
-        closeRatingModal();
-        showToast('Review submitted successfully!', 'success');
-        
-        await fetchFeedback();
+        return { 
+          success: true, 
+          pointsEarned: result.pointsEarned || 20,
+          newBadges: result.newBadges || []
+        };
       } else {
         showToast('Failed to submit review: ' + result.error, 'error');
+        return { success: false, error: result.error };
       }
     } catch (error) {
       console.error('Error submitting feedback:', error);
       showToast('Error submitting review. Please try again.', 'error');
+      return { success: false, error: 'Network error' };
     }
   };
 
@@ -483,8 +510,9 @@ function App() {
         currentUser={currentUser}
         onLoginClick={() => openAuthModal('login')}
         onSignupClick={() => openAuthModal('signup')}
-        onLogout={handleLogoutClick} // MODIFIED: Call confirmation modal
+        onLogout={handleLogoutClick}
         onEditProfile={() => setShowProfileEdit(true)}
+        onPlayGamesClick={handlePlayGamesClick}
       />
       
       <Routes>
@@ -535,6 +563,7 @@ function App() {
           submitRating={submitRating}
           existingRatings={ratings[selectedProduct.id] || []}
           currentUser={currentUser}
+          onPlayGame={handlePlayGamesClick}
         />
       )}
 
@@ -559,13 +588,6 @@ function App() {
         />
       )}
 
-      {showBadgeModal && (
-        <BadgeUnlockedModal
-          badges={newBadges}
-          closeModal={() => setShowBadgeModal(false)}
-        />
-      )}
-
       {showProfileEdit && currentUser && (
         <ProfileEdit
           currentUser={currentUser}
@@ -574,12 +596,18 @@ function App() {
         />
       )}
 
-      {/* NEW: Logout Confirmation Modal */}
       {showLogoutConfirm && (
         <LogoutConfirmModal
           closeModal={() => setShowLogoutConfirm(false)}
           onConfirm={handleLogoutConfirm}
           userName={currentUser?.name || 'User'}
+        />
+      )}
+
+      {showGameHub && currentUser && (
+        <GameHub
+          currentUser={currentUser}
+          onClose={() => setShowGameHub(false)}
         />
       )}
 

@@ -3,22 +3,15 @@ const router = express.Router();
 const Feedback = require('../models/Feedback');
 const Notification = require('../models/Notification');
 const Product = require('../models/Product');
-const Passport = require('../models/Passport');
 const User = require('../models/User');
 
-// Helper function to generate unique voucher code
-const generateVoucherCode = (discount) => {
-  const randomStr = Math.random().toString(36).substring(2, 8).toUpperCase();
-  return `COFFEE${discount}-${randomStr}`;
-};
-
 // @route   POST /api/feedback
-// @desc    Submit product feedback/rating
+// @desc    Submit product feedback/rating and award 20 points
 router.post('/', async (req, res) => {
   try {
     const { productId, userId, rating, comment, customerName, customerEmail, image } = req.body;
 
-    console.log('Received feedback submission:', { productId, userId, rating, customerName });
+    console.log('📝 Received feedback submission:', { productId, userId, rating, customerName });
 
     // Validation
     if (!productId || !rating) {
@@ -66,7 +59,7 @@ router.post('/', async (req, res) => {
       image: image || null
     });
 
-    console.log('Feedback created:', feedback._id);
+    console.log('✅ Feedback created:', feedback._id);
 
     // Get product details
     const product = await Product.findById(productId);
@@ -83,95 +76,96 @@ router.post('/', async (req, res) => {
       relatedModel: 'Feedback'
     });
 
-    console.log('Notification created successfully');
+    console.log('✅ Notification created');
 
-    // Update passport if user is logged in
+    // ✅ ADD 20 POINTS TO USER & CHECK FOR BADGE UNLOCKS
+    let newBadges = null;
+    let userPoints = null;
+    
     if (userId) {
       try {
-        console.log('Updating passport for user:', userId);
-        let passport = await Passport.findOne({ userId });
-
-        if (!passport) {
-          passport = await Passport.create({
-            userId,
-            reviewedProducts: [],
-            badges: [],
-            stats: {
-              totalReviews: 0,
-              currentStreak: 0,
-              longestStreak: 0,
-              categoriesExplored: {}
-            },
-            rank: 'Newbie'
-          });
-        }
-
-        // ✅ FIX: Always increment totalReviews (count all reviews, not just unique products)
-        passport.stats.totalReviews += 1;
-
-        // Check if this specific product was reviewed before (for category tracking)
-        const alreadyReviewed = passport.reviewedProducts.some(
-          item => item.productId.toString() === productId.toString()
-        );
-
-        if (!alreadyReviewed) {
-          // Add to reviewed products list (unique products)
-          passport.reviewedProducts.push({
-            productId,
-            category: product ? product.category : 'Uncategorized',
-            reviewedAt: new Date()
-          });
-
-          // Update category count
-          if (product && product.category) {
-            if (!passport.stats.categoriesExplored) {
-              passport.stats.categoriesExplored = {};
-            }
-            passport.stats.categoriesExplored[product.category] = 
-              (passport.stats.categoriesExplored[product.category] || 0) + 1;
+        const user = await User.findById(userId);
+        
+        if (user) {
+          // Add 20 points for the review
+          user.updateReviewStats(productId);
+          
+          // ✅ CRITICAL: Check for badge unlocks after earning points
+          newBadges = user.checkDiscountBadges();
+          
+          await user.save();
+          
+          userPoints = {
+            total: user.points.total,
+            lifetime: user.points.lifetime,
+            fromReviews: user.points.fromReviews,
+            totalReviews: user.reviewStats.totalReviews
+          };
+          
+          console.log('💰 USER POINTS UPDATED:', userPoints);
+          
+          if (newBadges && newBadges.length > 0) {
+            console.log('🎉 NEW BADGES UNLOCKED:', newBadges.map(b => b.name));
           }
         }
-
-        // Update streak
-        passport.updateStreak();
-
-        // Recalculate rank
-        passport.rank = passport.calculateRank();
-
-        // Check and unlock badges (with vouchers)
-        const newBadges = await passport.checkBadges(userId);
-
-        // Save passport
-        await passport.save();
-
-        console.log('✅ Passport updated:', {
-          totalReviews: passport.stats.totalReviews,
-          uniqueProducts: passport.reviewedProducts.length,
-          rank: passport.rank
-        });
-
-        // If new badges were unlocked, include them in the response
-        if (newBadges && newBadges.length > 0) {
-          return res.status(201).json({
-            success: true,
-            data: feedback,
-            newBadges: newBadges
-          });
-        }
-      } catch (passportError) {
-        console.error('Error updating passport:', passportError);
+      } catch (userError) {
+        console.error('❌ Error updating user points:', userError);
       }
     }
 
+    // Return success with points earned and badge info
     res.status(201).json({
       success: true,
-      data: feedback
+      data: feedback,
+      pointsEarned: 20,
+      userPoints: userPoints,
+      newBadges: newBadges && newBadges.length > 0 ? newBadges : null
     });
+
   } catch (error) {
-    console.error('Submit Feedback Error:', error.message);
+    console.error('❌ Submit Feedback Error:', error.message);
     res.status(500).json({
       success: false,
       error: 'Server error. Please try again later.'
+    });
+  }
+});
+
+// @route   GET /api/feedback/user/:userId
+// @desc    Get all products reviewed by a specific user
+router.get('/user/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const feedbacks = await Feedback.find({ userId })
+      .populate('productId', 'name category image price')
+      .sort({ createdAt: -1 });
+
+    const myProducts = feedbacks.map(feedback => ({
+      _id: feedback._id,
+      productId: feedback.productId?._id,
+      productName: feedback.productId?.name || 'Unknown Product',
+      category: feedback.productId?.category || 'Uncategorized',
+      image: feedback.productId?.image,
+      price: feedback.productId?.price,
+      rating: feedback.rating,
+      comment: feedback.comment,
+      reviewedAt: feedback.createdAt,
+      gameAttempted: feedback.gameAttempted || false,
+      gameWon: feedback.gameWon || false,
+      pointsEarned: 20
+    }));
+
+    res.json({
+      success: true,
+      count: myProducts.length,
+      data: myProducts
+    });
+  } catch (error) {
+    console.error('Error fetching user products:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch user products'
     });
   }
 });
@@ -238,27 +232,139 @@ router.get('/product/:productId/summary', async (req, res) => {
 });
 
 // @route   GET /api/feedback
-// @desc    Get all feedback
+// @desc    Get all feedback (Admin) - FIXED VERSION
 router.get('/', async (req, res) => {
   try {
-    const feedback = await Feedback.find().sort({ createdAt: -1 });
+    console.log('📊 Fetching all feedback for admin...');
+    
+    // Fetch feedback as plain objects
+    const feedback = await Feedback.find()
+      .lean()
+      .sort({ createdAt: -1 });
+
+    console.log(`✅ Found ${feedback.length} feedback entries`);
+    
+    // Get unique product IDs
+    const productIds = [...new Set(feedback.map(f => f.productId).filter(Boolean))];
+    
+    // Only fetch products - skip User model to avoid virtual error
+    const products = await Product.find({ _id: { $in: productIds } })
+      .select('name category price image')
+      .lean();
+    
+    const productMap = {};
+    products.forEach(p => { productMap[p._id.toString()] = p; });
+
+    console.log(`✅ Found ${products.length} products`);
+    
+    // ✅ Filter out feedback for deleted products (orphaned feedback)
+    const validFeedback = feedback.filter(f => {
+      const hasProduct = f.productId && productMap[f.productId.toString()];
+      if (!hasProduct) {
+        console.log(`⚠️ Orphaned feedback found (deleted product): ${f._id}`);
+      }
+      return hasProduct;
+    });
+    
+    console.log(`✅ Valid feedback after filtering: ${validFeedback.length}`);
+
+    // Format response WITHOUT user data from User model (use customerName/customerEmail from feedback)
+    const formattedFeedback = validFeedback.map(item => {
+      try {
+        const product = item.productId ? productMap[item.productId.toString()] : null;
+        
+        return {
+          _id: item._id,
+          productId: item.productId || null,
+          productName: product?.name || 'Unknown Product',
+          productCategory: product?.category || 'Uncategorized',
+          productImage: product?.image || null,
+          productPrice: product?.price || 0,
+          userId: item.userId || null,
+          userName: item.customerName || 'Anonymous',
+          userEmail: item.customerEmail || 'N/A',
+          rating: item.rating || 0,
+          comment: item.comment || '',
+          image: item.image || null,
+          gameAttempted: item.gameAttempted || false,
+          gameWon: item.gameWon || false,
+          pointsEarned: item.pointsEarned || 0,
+          retryUsed: item.retryUsed || false,
+          isVerified: item.isVerified || false,
+          verifiedAt: item.verifiedAt || null,
+          createdAt: item.createdAt,
+          updatedAt: item.updatedAt
+        };
+      } catch (mapError) {
+        console.error('❌ Error formatting feedback item:', mapError, item);
+        return null;
+      }
+    }).filter(item => item !== null);
+
+    console.log(`✅ Successfully formatted ${formattedFeedback.length} feedback entries`);
 
     res.status(200).json({
       success: true,
-      count: feedback.length,
-      data: feedback
+      count: formattedFeedback.length,
+      data: formattedFeedback
     });
   } catch (error) {
-    console.error('Get All Feedback Error:', error);
+    console.error('❌ Get All Feedback Error:', error);
+    console.error('Error stack:', error.stack);
+    
     res.status(500).json({
       success: false,
-      error: 'Server error. Please try again later.'
+      error: 'Server error. Please try again later.',
+      message: error.message,
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    });
+  }
+});
+
+// @route   DELETE /api/feedback/cleanup-orphaned
+// @desc    Delete all feedback for products that no longer exist
+// @access  Admin
+router.delete('/cleanup-orphaned', async (req, res) => {
+  try {
+    console.log('🧹 Cleaning up orphaned feedback...');
+    
+    // Get all feedback
+    const allFeedback = await Feedback.find();
+    
+    // Get all valid product IDs
+    const allProducts = await Product.find().select('_id');
+    const validProductIds = allProducts.map(p => p._id.toString());
+    
+    // Find orphaned feedback
+    const orphanedFeedback = allFeedback.filter(f => 
+      !validProductIds.includes(f.productId.toString())
+    );
+    
+    console.log(`Found ${orphanedFeedback.length} orphaned feedback entries`);
+    
+    // Delete orphaned feedback
+    const result = await Feedback.deleteMany({
+      _id: { $in: orphanedFeedback.map(f => f._id) }
+    });
+    
+    console.log(`✅ Deleted ${result.deletedCount} orphaned feedback entries`);
+    
+    res.json({
+      success: true,
+      deletedCount: result.deletedCount,
+      message: `Cleaned up ${result.deletedCount} orphaned feedback entries`
+    });
+  } catch (error) {
+    console.error('❌ Cleanup error:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
     });
   }
 });
 
 // @route   DELETE /api/feedback/:id
-// @desc    Delete feedback and update passport
+// @desc    Delete feedback and deduct points (⚠️ May affect badge status)
 router.delete('/:id', async (req, res) => {
   try {
     const feedback = await Feedback.findById(req.params.id);
@@ -272,56 +378,32 @@ router.delete('/:id', async (req, res) => {
 
     const { userId, productId } = feedback;
 
-    // Delete the feedback
     await Feedback.findByIdAndDelete(req.params.id);
 
-    // Update the user's passport if they have one
+    // ✅ Deduct 20 points from user
     if (userId) {
-      const passport = await Passport.findOne({ userId });
-      
-      if (passport) {
-        // ✅ FIX: Always decrease totalReviews (counts all reviews)
-        passport.stats.totalReviews = Math.max(0, passport.stats.totalReviews - 1);
-
-        // Find the reviewed product
-        const productIndex = passport.reviewedProducts.findIndex(
-          item => item.productId.toString() === productId.toString()
-        );
-
-        if (productIndex !== -1) {
-          const product = passport.reviewedProducts[productIndex];
-          const category = product.category;
-
+      try {
+        const user = await User.findById(userId);
+        if (user && user.points.fromReviews >= 20) {
+          // Deduct from all point sources
+          user.points.total = Math.max(0, user.points.total - 20);
+          user.points.fromReviews = Math.max(0, user.points.fromReviews - 20);
+          user.points.lifetime = Math.max(0, user.points.lifetime - 20);
+          
+          user.reviewStats.totalReviews = Math.max(0, user.reviewStats.totalReviews - 1);
+          
           // Remove from reviewed products
-          passport.reviewedProducts.splice(productIndex, 1);
-
-          // Handle categoriesExplored
-          if (category && passport.stats.categoriesExplored) {
-            if (passport.stats.categoriesExplored instanceof Map) {
-              passport.stats.categoriesExplored = Object.fromEntries(passport.stats.categoriesExplored);
-            }
-
-            const currentCount = passport.stats.categoriesExplored[category] || 0;
-            if (currentCount > 1) {
-              passport.stats.categoriesExplored[category] = currentCount - 1;
-            } else {
-              delete passport.stats.categoriesExplored[category];
-            }
+          const productIndex = user.reviewStats.reviewedProducts.indexOf(productId);
+          if (productIndex !== -1) {
+            user.reviewStats.reviewedProducts.splice(productIndex, 1);
           }
+          
+          await user.save();
+          console.log('✅ User points deducted after review deletion');
+          console.log('⚠️ NOTE: User may lose badge eligibility if points drop below threshold');
         }
-
-        // Recalculate rank
-        passport.rank = passport.calculateRank();
-        
-        passport.markModified('stats.categoriesExplored');
-        passport.markModified('reviewedProducts');
-        
-        await passport.save();
-
-        console.log(`✅ Passport updated after deletion:`, {
-          totalReviews: passport.stats.totalReviews,
-          rank: passport.rank
-        });
+      } catch (userError) {
+        console.error('Error updating user after deletion:', userError);
       }
     }
 

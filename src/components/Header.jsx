@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import ProfileEdit from './ProfileEdit';
 
-const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProfile }) => {
+const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProfile, onPlayGamesClick }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [showProfileEdit, setShowProfileEdit] = useState(false);
 
   const scrollToSection = (sectionId) => {
     setMobileMenuOpen(false);
@@ -32,24 +30,18 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
   };
 
   const handleProfileClick = () => {
-    setShowProfileEdit(true);
+    onEditProfile();
     setShowProfileMenu(false);
-  };
-
-  const handleProfileUpdate = (updatedUser) => {
-    setShowProfileEdit(false);
-    if (onEditProfile) {
-      onEditProfile(updatedUser);
-    }
   };
 
   return (
     <header style={{
-      background: 'linear-gradient(90deg, #6F4E37 0%, #8B6F47 50%, #6F4E37 100%)',
-      boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+      background: 'linear-gradient(135deg, #8B6F47 0%, #6F5835 100%)',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
       position: 'sticky',
       top: 0,
-      zIndex: 1000
+      zIndex: 1000,
+      borderBottom: '1px solid rgba(255, 255, 255, 0.1)'
     }}>
       {mobileMenuOpen && (
         <div 
@@ -72,10 +64,11 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: '1rem 1.5rem',
+        padding: '1rem 2rem',
         maxWidth: '1400px',
         margin: '0 auto'
       }}>
+        {/* Logo */}
         <Link 
           to="/"
           style={{
@@ -99,14 +92,14 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
           onClick={handleMobileMenuClose}
         >
           <div style={{
-            width: '45px',
-            height: '45px',
-            backgroundColor: 'white',
+            width: '42px',
+            height: '42px',
+            backgroundColor: '#FFF9F0',
             borderRadius: '50%',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '1.5rem',
+            fontSize: '1.4rem',
             boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
             flexShrink: 0
           }}>
@@ -115,9 +108,9 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
           <span style={{
             fontSize: '1.4rem',
             fontWeight: 'bold',
-            color: 'white',
+            color: '#FFF9F0',
             letterSpacing: '0.5px',
-            textShadow: '2px 2px 4px rgba(0,0,0,0.3)',
+            textShadow: '1px 1px 2px rgba(0,0,0,0.2)',
             display: 'none'
           }}
           className="logo-text-header"
@@ -126,9 +119,10 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
           </span>
         </Link>
 
+        {/* Desktop Navigation */}
         <div style={{ 
           display: 'none',
-          gap: '2rem', 
+          gap: '2.5rem', 
           alignItems: 'center',
           flex: 1,
           justifyContent: 'center'
@@ -140,22 +134,19 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
             style={{
               background: 'none',
               border: 'none',
-              color: 'white',
+              color: '#FFF9F0',
               cursor: 'pointer',
-              fontSize: '1.05rem',
-              fontWeight: '500',
-              padding: '0.5rem 1rem',
-              borderRadius: '6px',
-              transition: 'all 0.3s',
+              fontSize: '1rem',
+              fontWeight: '600',
+              padding: '0.5rem 0',
+              transition: 'all 0.2s',
               position: 'relative'
             }}
             onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)';
-              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.color = '#FFD700';
             }}
             onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.color = '#FFF9F0';
             }}
           >
             Home
@@ -165,21 +156,18 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
             style={{
               background: 'none',
               border: 'none',
-              color: 'white',
+              color: '#FFF9F0',
               cursor: 'pointer',
-              fontSize: '1.05rem',
-              fontWeight: '500',
-              padding: '0.5rem 1rem',
-              borderRadius: '6px',
-              transition: 'all 0.3s'
+              fontSize: '1rem',
+              fontWeight: '600',
+              padding: '0.5rem 0',
+              transition: 'all 0.2s'
             }}
             onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)';
-              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.color = '#FFD700';
             }}
             onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.color = '#FFF9F0';
             }}
           >
             About
@@ -189,21 +177,18 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
             style={{
               background: 'none',
               border: 'none',
-              color: 'white',
+              color: '#FFF9F0',
               cursor: 'pointer',
-              fontSize: '1.05rem',
-              fontWeight: '500',
-              padding: '0.5rem 1rem',
-              borderRadius: '6px',
-              transition: 'all 0.3s'
+              fontSize: '1rem',
+              fontWeight: '600',
+              padding: '0.5rem 0',
+              transition: 'all 0.2s'
             }}
             onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)';
-              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.color = '#FFD700';
             }}
             onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.color = '#FFF9F0';
             }}
           >
             Menu
@@ -213,59 +198,25 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
             style={{
               background: 'none',
               border: 'none',
-              color: 'white',
+              color: '#FFF9F0',
               cursor: 'pointer',
-              fontSize: '1.05rem',
-              fontWeight: '500',
-              padding: '0.5rem 1rem',
-              borderRadius: '6px',
-              transition: 'all 0.3s'
+              fontSize: '1rem',
+              fontWeight: '600',
+              padding: '0.5rem 0',
+              transition: 'all 0.2s'
             }}
             onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)';
-              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.color = '#FFD700';
             }}
             onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.color = '#FFF9F0';
             }}
           >
             Contact
           </button>
-
-          {currentUser && (
-            <Link
-              to="/passport"
-              style={{
-                background: 'linear-gradient(135deg, #FFD700 0%, #FFA500 100%)',
-                color: '#6F4E37',
-                padding: '0.6rem 1.2rem',
-                borderRadius: '8px',
-                textDecoration: 'none',
-                fontSize: '1rem',
-                fontWeight: '700',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                boxShadow: '0 4px 12px rgba(255,215,0,0.4)',
-                transition: 'all 0.3s',
-                border: '2px solid rgba(255,255,255,0.3)',
-                whiteSpace: 'nowrap'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.transform = 'translateY(-3px) scale(1.05)';
-                e.currentTarget.style.boxShadow = '0 6px 20px rgba(255,215,0,0.6)';
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.transform = 'translateY(0) scale(1)';
-                e.currentTarget.style.boxShadow = '0 4px 12px rgba(255,215,0,0.4)';
-              }}
-            >
-              🛂 My Passport
-            </Link>
-          )}
         </div>
 
+        {/* Desktop Auth/User Section */}
         <div style={{ 
           display: 'none',
           alignItems: 'center', 
@@ -275,34 +226,68 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
         >
           {currentUser ? (
             <>
+              {/* Dashboard Button */}
+              <Link
+                to="/passport"
+                style={{
+                  background: 'linear-gradient(135deg, #FFD700 0%, #FFA500 100%)',
+                  color: '#5D4037',
+                  padding: '0.65rem 1.5rem',
+                  borderRadius: '0.75rem',
+                  textDecoration: 'none',
+                  fontSize: '1rem',
+                  fontWeight: '700',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  boxShadow: '0 3px 10px rgba(255,215,0,0.4)',
+                  transition: 'all 0.2s',
+                  border: '2px solid rgba(255,255,255,0.2)',
+                  whiteSpace: 'nowrap'
+                }}
+                onMouseOver={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-2px)';
+                  e.currentTarget.style.boxShadow = '0 5px 15px rgba(255,215,0,0.5)';
+                }}
+                onMouseOut={(e) => {
+                  e.currentTarget.style.transform = 'translateY(0)';
+                  e.currentTarget.style.boxShadow = '0 3px 10px rgba(255,215,0,0.4)';
+                }}
+              >
+                <span style={{ fontSize: '1.1rem' }}>🏆</span>
+                Dashboard
+              </Link>
+
+              {/* Profile Dropdown */}
               <div style={{ position: 'relative' }}>
                 <button
                   onClick={() => setShowProfileMenu(!showProfileMenu)}
                   style={{
-                    backgroundColor: 'rgba(255,255,255,0.15)',
-                    color: 'white',
-                    border: '2px solid rgba(255,255,255,0.3)',
-                    padding: '0.6rem 1.2rem',
-                    borderRadius: '8px',
+                    backgroundColor: 'rgba(255, 249, 240, 0.15)',
+                    color: '#FFF9F0',
+                    border: '2px solid rgba(255, 249, 240, 0.3)',
+                    padding: '0.65rem 1.2rem',
+                    borderRadius: '0.75rem',
                     cursor: 'pointer',
                     fontSize: '0.95rem',
                     fontWeight: '600',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.5rem',
-                    transition: 'all 0.3s'
+                    transition: 'all 0.2s'
                   }}
                   onMouseOver={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.25)';
+                    e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.25)';
                     e.currentTarget.style.transform = 'translateY(-2px)';
                   }}
                   onMouseOut={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)';
+                    e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.15)';
                     e.currentTarget.style.transform = 'translateY(0)';
                   }}
                 >
-                  <span>👤 {currentUser.name}</span>
-                  <span>▼</span>
+                  <span>👤</span>
+                  <span>{currentUser.name}</span>
+                  <span style={{ fontSize: '0.75rem' }}>▼</span>
                 </button>
 
                 {showProfileMenu && (
@@ -324,12 +309,13 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                         top: '100%',
                         right: 0,
                         marginTop: '0.5rem',
-                        backgroundColor: 'white',
-                        borderRadius: '8px',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                        backgroundColor: '#FFF9F0',
+                        borderRadius: '0.75rem',
+                        boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
                         padding: '0.5rem',
                         zIndex: 999,
-                        minWidth: '200px'
+                        minWidth: '200px',
+                        border: '2px solid rgba(139, 111, 71, 0.2)'
                       }}
                     >
                       <button
@@ -340,16 +326,17 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                           textAlign: 'left',
                           backgroundColor: 'transparent',
                           border: 'none',
-                          borderRadius: '4px',
+                          borderRadius: '0.5rem',
                           cursor: 'pointer',
                           fontSize: '0.95rem',
-                          color: '#4B5563',
+                          color: '#5D4037',
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '0.5rem'
+                          gap: '0.5rem',
+                          fontWeight: '600'
                         }}
                         onMouseOver={(e) => {
-                          e.currentTarget.style.backgroundColor = '#F3F4F6';
+                          e.currentTarget.style.backgroundColor = '#FFE8CC';
                         }}
                         onMouseOut={(e) => {
                           e.currentTarget.style.backgroundColor = 'transparent';
@@ -368,16 +355,17 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                           textAlign: 'left',
                           backgroundColor: 'transparent',
                           border: 'none',
-                          borderRadius: '4px',
+                          borderRadius: '0.5rem',
                           cursor: 'pointer',
                           fontSize: '0.95rem',
-                          color: '#DC2626',
+                          color: '#D84315',
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '0.5rem'
+                          gap: '0.5rem',
+                          fontWeight: '600'
                         }}
                         onMouseOver={(e) => {
-                          e.currentTarget.style.backgroundColor = '#F3F4F6';
+                          e.currentTarget.style.backgroundColor = '#FFEBEE';
                         }}
                         onMouseOut={(e) => {
                           e.currentTarget.style.backgroundColor = 'transparent';
@@ -396,72 +384,73 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                 onClick={onLoginClick}
                 style={{
                   backgroundColor: 'transparent',
-                  color: 'white',
-                  border: '2px solid white',
-                  padding: '0.6rem 1.5rem',
-                  borderRadius: '8px',
+                  color: '#FFF9F0',
+                  border: '2px solid #FFF9F0',
+                  padding: '0.65rem 1.5rem',
+                  borderRadius: '0.75rem',
                   cursor: 'pointer',
                   fontSize: '1rem',
                   fontWeight: '600',
-                  transition: 'all 0.3s',
+                  transition: 'all 0.2s',
                   whiteSpace: 'nowrap'
                 }}
                 onMouseOver={(e) => {
-                  e.currentTarget.style.backgroundColor = 'white';
-                  e.currentTarget.style.color = '#6F4E37';
+                  e.currentTarget.style.backgroundColor = '#FFF9F0';
+                  e.currentTarget.style.color = '#6F5835';
                   e.currentTarget.style.transform = 'translateY(-2px)';
                   e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)';
                 }}
                 onMouseOut={(e) => {
                   e.currentTarget.style.backgroundColor = 'transparent';
-                  e.currentTarget.style.color = 'white';
+                  e.currentTarget.style.color = '#FFF9F0';
                   e.currentTarget.style.transform = 'translateY(0)';
                   e.currentTarget.style.boxShadow = 'none';
                 }}
               >
-                LOGIN
+                Login
               </button>
               <button
                 onClick={onSignupClick}
                 style={{
-                  backgroundColor: 'white',
-                  color: '#6F4E37',
-                  border: '2px solid white',
-                  padding: '0.6rem 1.5rem',
-                  borderRadius: '8px',
+                  backgroundColor: '#FFD700',
+                  color: '#5D4037',
+                  border: '2px solid #FFD700',
+                  padding: '0.65rem 1.5rem',
+                  borderRadius: '0.75rem',
                   cursor: 'pointer',
                   fontSize: '1rem',
-                  fontWeight: '600',
-                  transition: 'all 0.3s',
+                  fontWeight: '700',
+                  transition: 'all 0.2s',
                   boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
                   whiteSpace: 'nowrap'
                 }}
                 onMouseOver={(e) => {
-                  e.currentTarget.style.backgroundColor = '#FFD700';
-                  e.currentTarget.style.borderColor = '#FFD700';
+                  e.currentTarget.style.backgroundColor = '#FFA500';
+                  e.currentTarget.style.borderColor = '#FFA500';
                   e.currentTarget.style.transform = 'translateY(-2px)';
-                  e.currentTarget.style.boxShadow = '0 4px 12px rgba(255,215,0,0.4)';
+                  e.currentTarget.style.boxShadow = '0 4px 12px rgba(255,165,0,0.4)';
                 }}
                 onMouseOut={(e) => {
-                  e.currentTarget.style.backgroundColor = 'white';
-                  e.currentTarget.style.borderColor = 'white';
+                  e.currentTarget.style.backgroundColor = '#FFD700';
+                  e.currentTarget.style.borderColor = '#FFD700';
                   e.currentTarget.style.transform = 'translateY(0)';
                   e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
                 }}
               >
-                SIGN UP
+                Sign Up
               </button>
             </>
           )}
         </div>
 
+        {/* Mobile Hamburger */}
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           style={{
             display: 'none',
             background: 'none',
             border: 'none',
-            color: 'white',
+            color: '#FFF9F0',
             fontSize: '1.8rem',
             cursor: 'pointer',
             padding: '0.5rem',
@@ -476,11 +465,12 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
         </button>
       </nav>
 
+      {/* Mobile Menu */}
       {mobileMenuOpen && (
         <div style={{
-          background: 'linear-gradient(135deg, #5a4a2f 0%, #6F4E37 100%)',
+          background: 'linear-gradient(135deg, #6F5835 0%, #5D4A2B 100%)',
           padding: '1.5rem',
-          borderTop: '1px solid rgba(255,255,255,0.1)',
+          borderTop: '2px solid rgba(255, 249, 240, 0.1)',
           display: 'flex',
           flexDirection: 'column',
           gap: '1rem',
@@ -493,23 +483,23 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
           <button
             onClick={() => scrollToSection('home')}
             style={{
-              background: 'rgba(255,255,255,0.1)',
+              background: 'rgba(255, 249, 240, 0.1)',
               border: 'none',
-              color: 'white',
+              color: '#FFF9F0',
               cursor: 'pointer',
               fontSize: '1rem',
               fontWeight: '600',
               padding: '0.8rem 1.2rem',
-              borderRadius: '8px',
+              borderRadius: '0.75rem',
               transition: 'all 0.3s',
               textAlign: 'left',
               width: '100%'
             }}
             onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.2)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.2)';
             }}
             onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.1)';
             }}
           >
             Home
@@ -517,23 +507,23 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
           <button
             onClick={() => scrollToSection('about')}
             style={{
-              background: 'rgba(255,255,255,0.1)',
+              background: 'rgba(255, 249, 240, 0.1)',
               border: 'none',
-              color: 'white',
+              color: '#FFF9F0',
               cursor: 'pointer',
               fontSize: '1rem',
               fontWeight: '600',
               padding: '0.8rem 1.2rem',
-              borderRadius: '8px',
+              borderRadius: '0.75rem',
               transition: 'all 0.3s',
               textAlign: 'left',
               width: '100%'
             }}
             onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.2)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.2)';
             }}
             onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.1)';
             }}
           >
             About
@@ -541,23 +531,23 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
           <button
             onClick={() => scrollToSection('menu')}
             style={{
-              background: 'rgba(255,255,255,0.1)',
+              background: 'rgba(255, 249, 240, 0.1)',
               border: 'none',
-              color: 'white',
+              color: '#FFF9F0',
               cursor: 'pointer',
               fontSize: '1rem',
               fontWeight: '600',
               padding: '0.8rem 1.2rem',
-              borderRadius: '8px',
+              borderRadius: '0.75rem',
               transition: 'all 0.3s',
               textAlign: 'left',
               width: '100%'
             }}
             onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.2)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.2)';
             }}
             onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.1)';
             }}
           >
             Menu
@@ -565,23 +555,23 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
           <button
             onClick={() => scrollToSection('contact')}
             style={{
-              background: 'rgba(255,255,255,0.1)',
+              background: 'rgba(255, 249, 240, 0.1)',
               border: 'none',
-              color: 'white',
+              color: '#FFF9F0',
               cursor: 'pointer',
               fontSize: '1rem',
               fontWeight: '600',
               padding: '0.8rem 1.2rem',
-              borderRadius: '8px',
+              borderRadius: '0.75rem',
               transition: 'all 0.3s',
               textAlign: 'left',
               width: '100%'
             }}
             onMouseOver={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.2)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.2)';
             }}
             onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)';
+              e.currentTarget.style.backgroundColor = 'rgba(255, 249, 240, 0.1)';
             }}
           >
             Contact
@@ -593,9 +583,9 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
               onClick={handleMobileMenuClose}
               style={{
                 background: 'linear-gradient(135deg, #FFD700 0%, #FFA500 100%)',
-                color: '#6F4E37',
+                color: '#5D4037',
                 padding: '0.8rem 1.2rem',
-                borderRadius: '8px',
+                borderRadius: '0.75rem',
                 textDecoration: 'none',
                 fontSize: '1rem',
                 fontWeight: '700',
@@ -606,19 +596,11 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                 transition: 'all 0.3s',
                 textAlign: 'center',
                 justifyContent: 'center',
-                border: 'none',
+                border: '2px solid rgba(255, 255, 255, 0.3)',
                 width: '100%'
               }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 6px 20px rgba(255,215,0,0.6)';
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = '0 4px 12px rgba(255,215,0,0.4)';
-              }}
             >
-              🛂 My Passport
+              🏆 My Dashboard
             </Link>
           )}
 
@@ -628,7 +610,7 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
             gap: '0.8rem',
             marginTop: '1rem',
             paddingTop: '1rem',
-            borderTop: '1px solid rgba(255,255,255,0.2)'
+            borderTop: '2px solid rgba(255, 249, 240, 0.2)'
           }}>
             {currentUser ? (
               <>
@@ -638,11 +620,11 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                     handleMobileMenuClose();
                   }}
                   style={{
-                    backgroundColor: '#F59E0B',
+                    backgroundColor: '#F57C00',
                     color: 'white',
                     border: 'none',
                     padding: '0.8rem 1.2rem',
-                    borderRadius: '8px',
+                    borderRadius: '0.75rem',
                     cursor: 'pointer',
                     fontSize: '1rem',
                     fontWeight: '600',
@@ -650,10 +632,10 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                     width: '100%'
                   }}
                   onMouseOver={(e) => {
-                    e.currentTarget.style.backgroundColor = '#D97706';
+                    e.currentTarget.style.backgroundColor = '#E65100';
                   }}
                   onMouseOut={(e) => {
-                    e.currentTarget.style.backgroundColor = '#F59E0B';
+                    e.currentTarget.style.backgroundColor = '#F57C00';
                   }}
                 >
                   ✏️ Edit Profile
@@ -665,11 +647,11 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                     handleMobileMenuClose();
                   }}
                   style={{
-                    backgroundColor: 'rgba(220, 53, 69, 0.8)',
+                    backgroundColor: 'rgba(216, 67, 21, 0.9)',
                     color: 'white',
                     border: 'none',
                     padding: '0.8rem 1.2rem',
-                    borderRadius: '8px',
+                    borderRadius: '0.75rem',
                     cursor: 'pointer',
                     fontSize: '1rem',
                     fontWeight: '600',
@@ -677,13 +659,13 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                     width: '100%'
                   }}
                   onMouseOver={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(220, 53, 69, 1)';
+                    e.currentTarget.style.backgroundColor = 'rgba(216, 67, 21, 1)';
                   }}
                   onMouseOut={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(220, 53, 69, 0.8)';
+                    e.currentTarget.style.backgroundColor = 'rgba(216, 67, 21, 0.9)';
                   }}
                 >
-                  Logout
+                  🚪 Logout
                 </button>
               </>
             ) : (
@@ -695,10 +677,10 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                   }}
                   style={{
                     backgroundColor: 'transparent',
-                    color: 'white',
-                    border: '2px solid white',
+                    color: '#FFF9F0',
+                    border: '2px solid #FFF9F0',
                     padding: '0.8rem 1.2rem',
-                    borderRadius: '8px',
+                    borderRadius: '0.75rem',
                     cursor: 'pointer',
                     fontSize: '1rem',
                     fontWeight: '600',
@@ -706,15 +688,15 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                     width: '100%'
                   }}
                   onMouseOver={(e) => {
-                    e.currentTarget.style.backgroundColor = 'white';
-                    e.currentTarget.style.color = '#6F4E37';
+                    e.currentTarget.style.backgroundColor = '#FFF9F0';
+                    e.currentTarget.style.color = '#6F5835';
                   }}
                   onMouseOut={(e) => {
                     e.currentTarget.style.backgroundColor = 'transparent';
-                    e.currentTarget.style.color = 'white';
+                    e.currentTarget.style.color = '#FFF9F0';
                   }}
                 >
-                  LOGIN
+                  Login
                 </button>
                 <button
                   onClick={() => {
@@ -722,41 +704,33 @@ const Header = ({ currentUser, onLoginClick, onSignupClick, onLogout, onEditProf
                     handleMobileMenuClose();
                   }}
                   style={{
-                    backgroundColor: 'white',
-                    color: '#6F4E37',
-                    border: '2px solid white',
+                    backgroundColor: '#FFD700',
+                    color: '#5D4037',
+                    border: '2px solid #FFD700',
                     padding: '0.8rem 1.2rem',
-                    borderRadius: '8px',
+                    borderRadius: '0.75rem',
                     cursor: 'pointer',
                     fontSize: '1rem',
-                    fontWeight: '600',
+                    fontWeight: '700',
                     transition: 'all 0.3s',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
                     width: '100%'
                   }}
                   onMouseOver={(e) => {
+                    e.currentTarget.style.backgroundColor = '#FFA500';
+                    e.currentTarget.style.borderColor = '#FFA500';
+                  }}
+                  onMouseOut={(e) => {
                     e.currentTarget.style.backgroundColor = '#FFD700';
                     e.currentTarget.style.borderColor = '#FFD700';
                   }}
-                  onMouseOut={(e) => {
-                    e.currentTarget.style.backgroundColor = 'white';
-                    e.currentTarget.style.borderColor = 'white';
-                  }}
                 >
-                  SIGN UP
+                  Sign Up
                 </button>
               </>
             )}
           </div>
         </div>
-      )}
-
-      {showProfileEdit && (
-        <ProfileEdit
-          currentUser={currentUser}
-          onClose={() => setShowProfileEdit(false)}
-          onUpdateSuccess={handleProfileUpdate}
-        />
       )}
 
       <style>{`

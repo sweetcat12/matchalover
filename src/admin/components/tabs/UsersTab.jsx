@@ -1,17 +1,29 @@
-// src/admin/tabs/UsersTab.jsx
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 
 const UsersTab = ({ users, onAddUser, onEditUser, onDeleteUser, onApproveUser, onRejectUser, adminId }) => {
   const [filterStatus, setFilterStatus] = useState('all'); // all, pending, approved, rejected
+  const [searchTerm, setSearchTerm] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectUserId, setRejectUserId] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
 
-  // Filter users based on status
-  const filteredUsers = users.filter(user => {
-    if (filterStatus === 'all') return true;
-    return user.accountStatus === filterStatus;
-  });
+  // Filter and search users
+  const filteredUsers = useMemo(() => {
+    return users.filter(user => {
+      // Status filter
+      const matchesStatus = filterStatus === 'all' || user.accountStatus === filterStatus;
+      
+      // Search filter
+      const searchLower = searchTerm.toLowerCase();
+      const matchesSearch = 
+        user.username.toLowerCase().includes(searchLower) ||
+        user.name.toLowerCase().includes(searchLower) ||
+        user.email.toLowerCase().includes(searchLower) ||
+        (user.phone && user.phone.includes(searchTerm));
+      
+      return matchesStatus && matchesSearch;
+    });
+  }, [users, filterStatus, searchTerm]);
 
   const pendingCount = users.filter(u => u.accountStatus === 'pending').length;
   const approvedCount = users.filter(u => u.accountStatus === 'approved').length;
@@ -66,7 +78,7 @@ const UsersTab = ({ users, onAddUser, onEditUser, onDeleteUser, onApproveUser, o
         gap: '1rem'
       }}>
         <h1 style={{ fontSize: '2.5rem', fontWeight: 'bold', margin: 0 }}>
-          Users ({users.length})
+          Users ({filteredUsers.length} / {users.length})
         </h1>
         <button 
           onClick={onAddUser} 
@@ -78,11 +90,35 @@ const UsersTab = ({ users, onAddUser, onEditUser, onDeleteUser, onApproveUser, o
             borderRadius: '0.5rem', 
             cursor: 'pointer', 
             fontWeight: '600',
-            boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
+            boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
+            transition: 'transform 0.2s'
           }}
+          onMouseEnter={(e) => e.target.style.transform = 'scale(1.05)'}
+          onMouseLeave={(e) => e.target.style.transform = 'scale(1)'}
         >
           + Add User
         </button>
+      </div>
+
+      {/* Search Bar */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        <input
+          type="text"
+          placeholder="Search by username, name, email, or phone..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '0.75rem 1rem',
+            fontSize: '0.95rem',
+            border: '2px solid #E5E7EB',
+            borderRadius: '0.5rem',
+            outline: 'none',
+            transition: 'border-color 0.2s'
+          }}
+          onFocus={(e) => e.target.style.borderColor = '#667eea'}
+          onBlur={(e) => e.target.style.borderColor = '#E5E7EB'}
+        />
       </div>
 
       {/* Status Filter Tabs */}
@@ -115,6 +151,27 @@ const UsersTab = ({ users, onAddUser, onEditUser, onDeleteUser, onApproveUser, o
             {tab.label}
           </button>
         ))}
+        
+        {/* Clear Search Button */}
+        {searchTerm && (
+          <button
+            onClick={() => setSearchTerm('')}
+            style={{
+              padding: '0.5rem 1rem',
+              backgroundColor: '#F3F4F6',
+              color: '#6B7280',
+              border: 'none',
+              borderRadius: '0.5rem',
+              cursor: 'pointer',
+              fontWeight: '600',
+              transition: 'background-color 0.2s'
+            }}
+            onMouseEnter={(e) => e.target.style.backgroundColor = '#E5E7EB'}
+            onMouseLeave={(e) => e.target.style.backgroundColor = '#F3F4F6'}
+          >
+            Clear Search
+          </button>
+        )}
       </div>
 
       {/* Users Table */}
@@ -124,45 +181,120 @@ const UsersTab = ({ users, onAddUser, onEditUser, onDeleteUser, onApproveUser, o
         overflow: 'hidden',
         boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
       }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead style={{ backgroundColor: '#F3F4F6' }}>
-            <tr>
-              <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>Status</th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>Username</th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>Name</th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>Email</th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>Phone</th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>Joined</th>
-              <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredUsers.length === 0 ? (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '900px' }}>
+            <thead style={{ backgroundColor: '#F3F4F6' }}>
               <tr>
-                <td colSpan="7" style={{ padding: '2rem', textAlign: 'center', color: '#9CA3AF' }}>
-                  No users found
-                </td>
+                <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600', fontSize: '0.875rem' }}>Status</th>
+                <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600', fontSize: '0.875rem' }}>Username</th>
+                <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600', fontSize: '0.875rem' }}>Name</th>
+                <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600', fontSize: '0.875rem' }}>Email</th>
+                <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600', fontSize: '0.875rem' }}>Phone</th>
+                <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600', fontSize: '0.875rem' }}>Joined</th>
+                <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600', fontSize: '0.875rem' }}>Actions</th>
               </tr>
-            ) : (
-              filteredUsers.map(u => (
-                <tr key={u._id} style={{ borderTop: '1px solid #E5E7EB' }}>
-                  <td style={{ padding: '1rem' }}>
-                    {getStatusBadge(u.accountStatus)}
+            </thead>
+            <tbody>
+              {filteredUsers.length === 0 ? (
+                <tr>
+                  <td colSpan="7" style={{ padding: '3rem', textAlign: 'center', color: '#9CA3AF' }}>
+                    <p style={{ fontSize: '1.125rem', marginBottom: '0.5rem' }}>No users found</p>
+                    <p style={{ fontSize: '0.875rem' }}>
+                      {searchTerm ? 'Try adjusting your search' : 'No users match the selected filter'}
+                    </p>
                   </td>
-                  <td style={{ padding: '1rem', fontWeight: '500' }}>{u.username}</td>
-                  <td style={{ padding: '1rem' }}>{u.name}</td>
-                  <td style={{ padding: '1rem', fontSize: '0.875rem', color: '#6B7280' }}>
-                    {u.email}
-                  </td>
-                  <td style={{ padding: '1rem' }}>{u.phone || 'N/A'}</td>
-                  <td style={{ padding: '1rem', fontSize: '0.875rem' }}>
-                    {new Date(u.createdAt).toLocaleDateString()}
-                  </td>
-                  <td style={{ padding: '1rem' }}>
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      {/* Show approve/reject buttons for pending users */}
-                      {u.accountStatus === 'pending' && (
-                        <>
+                </tr>
+              ) : (
+                filteredUsers.map(u => (
+                  <tr 
+                    key={u._id} 
+                    style={{ 
+                      borderTop: '1px solid #E5E7EB',
+                      transition: 'background-color 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#F9FAFB'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  >
+                    <td style={{ padding: '1rem' }}>
+                      {getStatusBadge(u.accountStatus)}
+                    </td>
+                    <td style={{ padding: '1rem', fontWeight: '600', color: '#111827' }}>{u.username}</td>
+                    <td style={{ padding: '1rem', color: '#374151' }}>{u.name}</td>
+                    <td style={{ padding: '1rem', fontSize: '0.875rem', color: '#6B7280' }}>
+                      {u.email}
+                    </td>
+                    <td style={{ padding: '1rem', color: '#374151' }}>{u.phone || 'N/A'}</td>
+                    <td style={{ padding: '1rem', fontSize: '0.875rem', color: '#6B7280' }}>
+                      {new Date(u.createdAt).toLocaleDateString()}
+                    </td>
+                    <td style={{ padding: '1rem' }}>
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        {/* Show approve/reject buttons for pending users */}
+                        {u.accountStatus === 'pending' && (
+                          <>
+                            <button 
+                              onClick={() => onApproveUser(u._id, adminId)} 
+                              style={{ 
+                                padding: '0.5rem 1rem', 
+                                backgroundColor: '#D1FAE5', 
+                                color: '#065F46', 
+                                border: 'none', 
+                                borderRadius: '0.5rem', 
+                                cursor: 'pointer',
+                                fontWeight: '600',
+                                fontSize: '0.875rem',
+                                transition: 'background-color 0.2s'
+                              }}
+                              onMouseEnter={(e) => e.target.style.backgroundColor = '#A7F3D0'}
+                              onMouseLeave={(e) => e.target.style.backgroundColor = '#D1FAE5'}
+                            >
+                              ✓ Approve
+                            </button>
+                            <button 
+                              onClick={() => handleReject(u._id)} 
+                              style={{ 
+                                padding: '0.5rem 1rem', 
+                                backgroundColor: '#FEE2E2', 
+                                color: '#991B1B', 
+                                border: 'none', 
+                                borderRadius: '0.5rem', 
+                                cursor: 'pointer',
+                                fontWeight: '600',
+                                fontSize: '0.875rem',
+                                transition: 'background-color 0.2s'
+                              }}
+                              onMouseEnter={(e) => e.target.style.backgroundColor = '#FCA5A5'}
+                              onMouseLeave={(e) => e.target.style.backgroundColor = '#FEE2E2'}
+                            >
+                              ✗ Reject
+                            </button>
+                          </>
+                        )}
+                        
+                        {/* Show edit for approved users */}
+                        {u.accountStatus === 'approved' && (
+                          <button 
+                            onClick={() => onEditUser(u)} 
+                            style={{ 
+                              padding: '0.5rem 1rem', 
+                              backgroundColor: '#EFF6FF', 
+                              color: '#3B82F6', 
+                              border: 'none', 
+                              borderRadius: '0.5rem', 
+                              cursor: 'pointer',
+                              fontWeight: '600',
+                              fontSize: '0.875rem',
+                              transition: 'background-color 0.2s'
+                            }}
+                            onMouseEnter={(e) => e.target.style.backgroundColor = '#DBEAFE'}
+                            onMouseLeave={(e) => e.target.style.backgroundColor = '#EFF6FF'}
+                          >
+                            Edit
+                          </button>
+                        )}
+                        
+                        {/* Show approve again for rejected users */}
+                        {u.accountStatus === 'rejected' && (
                           <button 
                             onClick={() => onApproveUser(u._id, adminId)} 
                             style={{ 
@@ -173,102 +305,58 @@ const UsersTab = ({ users, onAddUser, onEditUser, onDeleteUser, onApproveUser, o
                               borderRadius: '0.5rem', 
                               cursor: 'pointer',
                               fontWeight: '600',
-                              fontSize: '0.875rem'
+                              fontSize: '0.875rem',
+                              transition: 'background-color 0.2s'
                             }}
+                            onMouseEnter={(e) => e.target.style.backgroundColor = '#A7F3D0'}
+                            onMouseLeave={(e) => e.target.style.backgroundColor = '#D1FAE5'}
                           >
                             ✓ Approve
                           </button>
-                          <button 
-                            onClick={() => handleReject(u._id)} 
-                            style={{ 
-                              padding: '0.5rem 1rem', 
-                              backgroundColor: '#FEE2E2', 
-                              color: '#991B1B', 
-                              border: 'none', 
-                              borderRadius: '0.5rem', 
-                              cursor: 'pointer',
-                              fontWeight: '600',
-                              fontSize: '0.875rem'
-                            }}
-                          >
-                            ✗ Reject
-                          </button>
-                        </>
-                      )}
-                      
-                      {/* Show edit for approved users */}
-                      {u.accountStatus === 'approved' && (
+                        )}
+                        
+                        {/* Delete button for all */}
                         <button 
-                          onClick={() => onEditUser(u)} 
+                          onClick={() => onDeleteUser(u._id)} 
                           style={{ 
                             padding: '0.5rem 1rem', 
-                            backgroundColor: '#EFF6FF', 
-                            color: '#3B82F6', 
+                            backgroundColor: '#FEE2E2', 
+                            color: '#DC2626', 
                             border: 'none', 
                             borderRadius: '0.5rem', 
                             cursor: 'pointer',
                             fontWeight: '600',
-                            fontSize: '0.875rem'
+                            fontSize: '0.875rem',
+                            transition: 'background-color 0.2s'
                           }}
+                          onMouseEnter={(e) => e.target.style.backgroundColor = '#FCA5A5'}
+                          onMouseLeave={(e) => e.target.style.backgroundColor = '#FEE2E2'}
                         >
-                          Edit
+                          Delete
                         </button>
-                      )}
-                      
-                      {/* Show approve again for rejected users */}
-                      {u.accountStatus === 'rejected' && (
-                        <button 
-                          onClick={() => onApproveUser(u._id, adminId)} 
-                          style={{ 
-                            padding: '0.5rem 1rem', 
-                            backgroundColor: '#D1FAE5', 
-                            color: '#065F46', 
-                            border: 'none', 
-                            borderRadius: '0.5rem', 
-                            cursor: 'pointer',
-                            fontWeight: '600',
-                            fontSize: '0.875rem'
-                          }}
-                        >
-                          ✓ Approve
-                        </button>
-                      )}
-                      
-                      {/* Delete button for all */}
-                      <button 
-                        onClick={() => onDeleteUser(u._id)} 
-                        style={{ 
-                          padding: '0.5rem 1rem', 
-                          backgroundColor: '#FEE2E2', 
-                          color: '#DC2626', 
-                          border: 'none', 
-                          borderRadius: '0.5rem', 
-                          cursor: 'pointer',
-                          fontWeight: '600',
-                          fontSize: '0.875rem'
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                    
-                    {/* Show rejection reason if rejected */}
-                    {u.accountStatus === 'rejected' && u.rejectionReason && (
-                      <div style={{ 
-                        marginTop: '0.5rem', 
-                        fontSize: '0.75rem', 
-                        color: '#991B1B',
-                        fontStyle: 'italic'
-                      }}>
-                        Reason: {u.rejectionReason}
                       </div>
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+                      
+                      {/* Show rejection reason if rejected */}
+                      {u.accountStatus === 'rejected' && u.rejectionReason && (
+                        <div style={{ 
+                          marginTop: '0.5rem', 
+                          fontSize: '0.75rem', 
+                          color: '#991B1B',
+                          fontStyle: 'italic',
+                          backgroundColor: '#FEE2E2',
+                          padding: '0.5rem',
+                          borderRadius: '0.375rem'
+                        }}>
+                          <strong>Reason:</strong> {u.rejectionReason}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Rejection Modal */}

@@ -1,4 +1,4 @@
-// src/admin/utils/apiService.jsx
+// src/admin/utils/apiService.js
 const API_URL = 'http://localhost:5001/api';
 
 export const api = {
@@ -131,10 +131,14 @@ export const api = {
     return await res.json();
   },
 
+  // ✅ FIXED: Changed from /admin/products/:id to /products/:id
   deleteProduct: async (id) => {
-    const res = await fetch(`${API_URL}/admin/products/${id}`, { 
+    console.log('🗑️ Admin deleting product:', id);
+    const res = await fetch(`${API_URL}/products/${id}`, { 
       method: 'DELETE' 
     });
-    return await res.json();
+    const result = await res.json();
+    console.log('✅ Delete result:', result);
+    return result;
   }
 };

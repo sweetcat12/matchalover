@@ -10,6 +10,7 @@ const feedbackSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
+    required: true,
     index: true
   },
   rating: {
@@ -26,8 +27,7 @@ const feedbackSchema = new mongoose.Schema({
   customerName: {
     type: String,
     required: [true, 'Customer name is required'],
-    trim: true,
-    default: 'Anonymous'
+    trim: true
   },
   customerEmail: {
     type: String,
@@ -38,6 +38,32 @@ const feedbackSchema = new mongoose.Schema({
     type: String, // Base64 encoded image
     default: null
   },
+  
+  // ===== 🎮 OPTIONAL GAME TRACKING (NOT REQUIRED) =====
+  // These fields are now optional - customer can skip games after review
+  gameAttempted: {
+    type: Boolean,
+    default: false
+  },
+  gameWon: {
+    type: Boolean,
+    default: false
+  },
+  gameSession: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'GameSession',
+    default: null
+  },
+  pointsEarned: {
+    type: Number,
+    default: 0
+  },
+  retryUsed: {
+    type: Boolean,
+    default: false
+  },
+  
+  // ===== VERIFICATION =====
   isVerified: {
     type: Boolean,
     default: false
@@ -51,6 +77,7 @@ const feedbackSchema = new mongoose.Schema({
     ref: 'Admin',
     default: null
   },
+  
   createdAt: {
     type: Date,
     default: Date.now,
@@ -60,10 +87,11 @@ const feedbackSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Compound index for faster queries
+// Compound indexes
 feedbackSchema.index({ productId: 1, rating: -1 });
 feedbackSchema.index({ productId: 1, createdAt: -1 });
 feedbackSchema.index({ userId: 1, createdAt: -1 });
+feedbackSchema.index({ userId: 1, gameWon: 1 });
 
 // Virtual for formatted date
 feedbackSchema.virtual('formattedDate').get(function() {
@@ -79,11 +107,13 @@ feedbackSchema.statics.getProductSummary = async function(productId) {
         _id: '$productId',
         totalReviews: { $sum: 1 },
         averageRating: { $avg: '$rating' },
+        totalGamesWon: { $sum: { $cond: ['$gameWon', 1, 0] } },
         ratings: {
           $push: {
             rating: '$rating',
             comment: '$comment',
             customerName: '$customerName',
+            gameWon: '$gameWon',
             createdAt: '$createdAt'
           }
         }
@@ -94,18 +124,10 @@ feedbackSchema.statics.getProductSummary = async function(productId) {
   return result[0] || {
     totalReviews: 0,
     averageRating: 0,
+    totalGamesWon: 0,
     ratings: []
   };
 };
-
-// Pre-save middleware to validate
-feedbackSchema.pre('save', function(next) {
-  // Ensure customerName has a value
-  if (!this.customerName || this.customerName.trim() === '') {
-    this.customerName = 'Anonymous';
-  }
-  next();
-});
 
 const Feedback = mongoose.model('Feedback', feedbackSchema);
 

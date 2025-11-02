@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const Product = require('../models/Product');
 const Feedback = require('../models/Feedback');
+const User = require('../models/User');
 const mongoose = require('mongoose');
 
 // @route   GET /api/products/best-sellers
@@ -341,6 +342,198 @@ router.post('/', async (req, res) => {
   }
 });
 
+// @route   PUT /api/products/:id
+// @desc    Update a product
+// @access  Admin
+router.put('/:id', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid product ID'
+      });
+    }
+
+    const { name, description, category, price, available } = req.body;
+
+    const product = await Product.findByIdAndUpdate(
+      req.params.id,
+      { name, description, category, price, available },
+      { new: true, runValidators: true }
+    );
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        error: 'Product not found'
+      });
+    }
+
+    console.log(`✅ Product updated: ${product.name}`);
+
+    res.status(200).json({
+      success: true,
+      data: product
+    });
+  } catch (error) {
+    console.error('❌ Update Product Error:', error.message);
+    res.status(500).json({
+      success: false,
+      error: 'Server error. Please try again later.'
+    });
+  }
+});
+
+// @route   DELETE /api/products/:id
+// @desc    Delete a product and all associated feedback (CASCADE DELETE)
+// @access  Admin
+router.delete('/:id', async (req, res) => {
+  try {
+    console.log(`\n🗑️ ========== DELETE PRODUCT REQUEST ==========`);
+    console.log(`Product ID: ${req.params.id}`);
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      console.log('❌ Invalid product ID format');
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid product ID'
+      });
+    }
+
+    const productId = req.params.id;
+
+    // Check if product exists
+    const product = await Product.findById(productId);
+    if (!product) {
+      console.log('❌ Product not found in database');
+      return res.status(404).json({
+        success: false,
+        error: 'Product not found'
+      });
+    }
+
+    console.log(`✅ Found product: "${product.name}"`);
+    console.log(`   Category: ${product.category}`);
+    console.log(`   Price: ₱${product.price}`);
+
+    // ✅ STEP 1: Find all feedback for this product (SIMPLE METHOD)
+    console.log(`\n🔍 Searching for feedback with productId: ${productId}`);
+    
+    const feedbacks = await Feedback.find({ productId: productId });
+    
+    console.log(`   Found ${feedbacks.length} feedback entries`);
+    
+    if (feedbacks.length > 0) {
+      console.log(`\n📊 Feedback Details:`);
+      feedbacks.forEach((fb, index) => {
+        console.log(`   ${index + 1}. Rating: ${fb.rating}⭐ by ${fb.customerName}`);
+        console.log(`      Feedback ID: ${fb._id}`);
+        console.log(`      User ID: ${fb.userId || 'N/A'}`);
+        console.log(`      Created: ${fb.createdAt}`);
+      });
+    } else {
+      console.log(`⚠️ No feedback found for this product`);
+    }
+
+    // ✅ STEP 2: Update all users who reviewed this product
+    console.log(`\n👥 Updating affected users...`);
+    let updatedUsersCount = 0;
+    
+    for (const feedback of feedbacks) {
+      if (feedback.userId) {
+        try {
+          const user = await User.findById(feedback.userId);
+          if (user) {
+            console.log(`   📝 Updating user: ${user.username}`);
+            console.log(`      Current points: ${user.points.total}`);
+            console.log(`      Current reviews: ${user.reviewStats.totalReviews}`);
+            
+            // Deduct 20 points for each review
+            user.points.total = Math.max(0, user.points.total - 20);
+            user.points.fromReviews = Math.max(0, user.points.fromReviews - 20);
+            user.points.lifetime = Math.max(0, user.points.lifetime - 20);
+            
+            // Decrease review count
+            user.reviewStats.totalReviews = Math.max(0, user.reviewStats.totalReviews - 1);
+            
+            // Remove product from reviewedProducts array
+            const originalLength = user.reviewStats.reviewedProducts.length;
+            user.reviewStats.reviewedProducts = user.reviewStats.reviewedProducts.filter(
+              pid => pid.toString() !== productId.toString()
+            );
+            const removedCount = originalLength - user.reviewStats.reviewedProducts.length;
+            
+            await user.save();
+            updatedUsersCount++;
+            
+            console.log(`      ✅ Updated: -20 points, removed ${removedCount} product reference`);
+            console.log(`      New points: ${user.points.total}`);
+            console.log(`      New reviews: ${user.reviewStats.totalReviews}`);
+          } else {
+            console.log(`   ⚠️ User ${feedback.userId} not found`);
+          }
+        } catch (userError) {
+          console.error(`   ❌ Error updating user ${feedback.userId}:`, userError.message);
+        }
+      }
+    }
+    
+    console.log(`✅ Updated ${updatedUsersCount} users`);
+
+    // ✅ STEP 3: Delete all feedback for this product
+    console.log(`\n🗑️ Deleting feedback...`);
+    
+    const deletedFeedback = await Feedback.deleteMany({ productId: productId });
+    
+    console.log(`   Deleted ${deletedFeedback.deletedCount} feedback entries`);
+
+    // Verify deletion
+    const remainingFeedback = await Feedback.find({ productId: productId });
+    console.log(`   Remaining feedback: ${remainingFeedback.length}`);
+    
+    if (remainingFeedback.length > 0) {
+      console.log(`   ⚠️ WARNING: ${remainingFeedback.length} feedback still exists!`);
+      remainingFeedback.forEach(fb => {
+        console.log(`      - Feedback ID: ${fb._id}, ProductId: ${fb.productId}`);
+      });
+    }
+
+    // ✅ STEP 4: Delete the product itself
+    console.log(`\n🗑️ Deleting product...`);
+    await Product.findByIdAndDelete(productId);
+    console.log(`✅ Product "${product.name}" deleted successfully`);
+
+    // Final verification
+    const productStillExists = await Product.findById(productId);
+    console.log(`   Product still exists: ${productStillExists ? 'YES ⚠️' : 'NO ✅'}`);
+
+    console.log(`\n========== DELETE COMPLETE ==========\n`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Product and associated feedback deleted successfully',
+      deletedProduct: {
+        id: product._id,
+        name: product.name
+      },
+      deletedFeedbackCount: deletedFeedback.deletedCount,
+      affectedUsers: updatedUsersCount
+    });
+
+  } catch (error) {
+    console.error('\n❌ ========== DELETE ERROR ==========');
+    console.error('Error Message:', error.message);
+    console.error('Stack:', error.stack);
+    console.error('========================================\n');
+    
+    res.status(500).json({
+      success: false,
+      error: 'Server error while deleting product',
+      details: error.message
+    });
+  }
+});
+
 // @route   POST /api/products/seed
 // @desc    Seed database with initial products
 // @access  Public (should be protected/removed in production)
@@ -374,7 +567,7 @@ router.post('/seed', async (req, res) => {
       
       // BLENDED DRINK
       { name: "Matcha Frappe", description: "Buttery and flaky", category: "BLENDED DRINK", price: 140 },
-      { name: "Strawberry Matcha Frappe", description: "Fresh baked with real blueberries", category: "BLENDED DRINK", price: 150 },
+      { name: "Strawberry Matcha Frappe", description: "Fresh with real strawberries", category: "BLENDED DRINK", price: 150 },
       { name: "Coffee Choco", description: "Warm and gooey", category: "BLENDED DRINK", price: 135 },
       { name: "Cookies and Cream", description: "Warm and gooey", category: "BLENDED DRINK", price: 145 }
     ];
